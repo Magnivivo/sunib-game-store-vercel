@@ -1,69 +1,295 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { ArrowRight, CheckCircle2, Globe } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Footer } from "@/components/Footer";
+import { GameBannerArt } from "@/components/GameBannerArt";
+import { GameCard } from "@/components/GameCard";
+import { Navbar } from "@/components/Navbar";
+import { formatPrice } from "@/lib/format";
+import { useStore } from "@/lib/store";
+import type { GameCategory } from "@/lib/types";
+
+type PriceFilter = "all" | "free" | "paid";
+type SortMode = "highest_rated" | "price_asc" | "price_desc" | "title";
+
+export default function StorefrontPage() {
+  const { games, publishers, searchQuery, getPublisher, getGameRating } = useStore();
+  const [selectedCategory, setSelectedCategory] = useState<"All" | GameCategory>("All");
+  const [showCategories, setShowCategories] = useState(false);
+  const [priceFilter, setPriceFilter] = useState<PriceFilter>("all");
+  const [sortMode, setSortMode] = useState<SortMode>("highest_rated");
+
+  const featuredGame = useMemo(
+    () => games.find((g) => g.featured) ?? games[0],
+    [games]
+  );
+  const featuredPublisher = featuredGame
+    ? getPublisher(featuredGame.publisherId)
+    : undefined;
+
+  const categories = useMemo(
+    () => Array.from(new Set(games.map((g) => g.category))),
+    [games]
+  );
+
+  const filteredGames = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    const list = games.filter((game) => {
+      const pub = getPublisher(game.publisherId);
+      const matchesSearch =
+        !q ||
+        game.title.toLowerCase().includes(q) ||
+        game.category.toLowerCase().includes(q) ||
+        (pub?.name.toLowerCase().includes(q) ?? false) ||
+        (pub?.country.toLowerCase().includes(q) ?? false);
+
+      const matchesCategory =
+        selectedCategory === "All" || game.category === selectedCategory;
+
+      const matchesPrice =
+        priceFilter === "all" ||
+        (priceFilter === "free" && game.price === 0) ||
+        (priceFilter === "paid" && game.price > 0);
+
+      return matchesSearch && matchesCategory && matchesPrice;
+    });
+
+    return [...list].sort((a, b) => {
+      if (sortMode === "highest_rated") {
+        return getGameRating(b.id).average - getGameRating(a.id).average;
+      }
+      if (sortMode === "price_asc") return a.price - b.price;
+      if (sortMode === "price_desc") return b.price - a.price;
+      return a.title.localeCompare(b.title);
+    });
+  }, [games, searchQuery, selectedCategory, priceFilter, sortMode, getPublisher, getGameRating]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
+    <div className="flex min-h-screen flex-col bg-[#1e1e20]">
+      <Navbar />
+
+      <main className="mx-auto w-full max-w-[1400px] flex-1 px-6 py-10 lg:px-8">
+        {/* Heading */}
+        <section>
+          <h1 className="text-4xl font-bold tracking-tight text-white">
+            Storefront
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mt-1.5 text-base text-[#a1a1aa]">
+            Discover PC games and the studios behind them.
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        </section>
+
+        {/* Featured Hero Banner */}
+        {featuredGame && (
+          <section className="relative mt-7 overflow-hidden rounded-2xl border border-[#3a3a3d] p-8 md:p-11">
+            <GameBannerArt theme={featuredGame.artworkTheme} variant="hero" />
+
+            <div className="relative z-10 flex min-h-[260px] flex-col justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32]/90 px-3.5 py-1.5 text-xs font-semibold text-[#34d399]">
+                  <Globe className="h-3.5 w-3.5" />
+                  {featuredPublisher
+                    ? `${featuredPublisher.name} • ${featuredPublisher.country}`
+                    : "Featured Studio"}
+                </span>
+                <span className="rounded-full bg-[#2b2b2f]/90 px-4 py-1.5 text-sm font-bold text-white backdrop-blur-sm">
+                  {formatPrice(featuredGame.price)}
+                </span>
+              </div>
+
+              <div className="mt-14 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
+                <div className="max-w-xl">
+                  <p className="text-xs font-bold tracking-[0.14em] text-[#a5adff] uppercase">
+                    {featuredGame.category} • PC DIGITAL LICENSE
+                  </p>
+                  <h2 className="mt-2 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+                    {featuredGame.title}
+                  </h2>
+                  <p className="mt-3 text-base leading-relaxed text-[#d4d4d8]">
+                    {featuredGame.shortSubtitle} — Step into a richly detailed historical world crafted by {featuredPublisher?.name ?? "the studio"} with direct creator support and instant library delivery.
+                  </p>
+                </div>
+
+                <Link
+                  href={`/games/${featuredGame.id}`}
+                  className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#ffd000] px-7 py-3.5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+                >
+                  View Game
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* Browse PC games */}
+        <section className="mt-11">
+          <h2 className="text-2xl font-bold tracking-tight text-white">
+            Browse PC games
+          </h2>
+
+          {/* Filter Bar */}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory("All");
+                  setShowCategories(false);
+                }}
+                className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                  selectedCategory === "All" && !showCategories
+                    ? "bg-[#9aa3ff] text-[#111113]"
+                    : "border border-[#3f3f46] bg-[#28282b] text-[#d4d4d8] hover:border-[#60606b]"
+                }`}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCategories((prev) => !prev)}
+                className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                  showCategories || selectedCategory !== "All"
+                    ? "border border-[#8b95f6] bg-[#2d304d] text-[#c7d2fe]"
+                    : "border border-[#3f3f46] bg-[#28282b] text-[#d4d4d8] hover:border-[#60606b]"
+                }`}
+              >
+                Categories
+              </button>
+
+              {showCategories && (
+                <div className="flex flex-wrap items-center gap-2 pl-1">
+                  {categories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`cursor-pointer rounded-full px-3.5 py-1 text-xs font-semibold transition-colors ${
+                        selectedCategory === cat
+                          ? "bg-[#9aa3ff] text-[#111113]"
+                          : "border border-[#3f3f46] bg-[#262628] text-[#d4d4d8] hover:border-[#60606b]"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="inline-flex items-center rounded-lg border border-[#3f3f46] bg-[#262628] p-1">
+                {(["all", "free", "paid"] as PriceFilter[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setPriceFilter(mode)}
+                    className={`cursor-pointer rounded-md px-3 py-1 text-xs font-semibold capitalize transition-colors ${
+                      priceFilter === mode
+                        ? "bg-[#1a1a1c] text-white"
+                        : "text-[#a1a1aa] hover:text-white"
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                value={sortMode}
+                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                aria-label="Sort games"
+                className="h-9 cursor-pointer rounded-lg border border-[#3f3f46] bg-[#262628] px-3 pr-8 text-sm font-medium text-[#f5f5f7] outline-none transition-colors focus:border-[#8b95f6]"
+              >
+                <option value="highest_rated">Highest Rated</option>
+                <option value="price_asc">Price: Low to High</option>
+                <option value="price_desc">Price: High to Low</option>
+                <option value="title">Title (A–Z)</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Game Grid */}
+          {filteredGames.length === 0 ? (
+            <div className="mt-8 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-12 text-center">
+              <p className="text-base font-medium text-[#d4d4d8]">
+                No games match your current filters.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedCategory("All");
+                  setPriceFilter("all");
+                  setShowCategories(false);
+                }}
+                className="mt-4 cursor-pointer rounded-lg bg-[#ffd000] px-4 py-2 text-sm font-semibold text-[#111113]"
+              >
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            <div className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {filteredGames.map((game) => (
+                <GameCard key={game.id} game={game} />
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* SDG 8 Studio Spotlight */}
+        <section className="mt-14">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-white">
+                SDG 8 Studio Spotlight
+              </h2>
+              <p className="mt-1 text-sm text-[#a1a1aa]">
+                Discover the creative studios and regions behind every title in the catalog.
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32]/90 px-3.5 py-1.5 text-xs font-semibold text-[#34d399]">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Creative Economy Partners
+            </span>
+          </div>
+
+          <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-3">
+            {publishers.map((pub) => (
+              <Link
+                key={pub.id}
+                href={`/publishers/${pub.id}`}
+                className="group flex items-center justify-between rounded-2xl border border-[#3a3a3d] bg-[#28282b] p-5 transition-colors hover:border-[#60606b]"
+              >
+                <div className="flex items-center gap-4">
+                  <span
+                    className={`flex h-12 w-12 items-center justify-center rounded-xl text-base font-bold text-white ${
+                      pub.accentColor === "emerald"
+                        ? "bg-[#155346] text-[#6ee7b7]"
+                        : "bg-[#2e3262] text-[#e0e7ff]"
+                    }`}
+                  >
+                    {pub.initials}
+                  </span>
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-lg font-bold text-white">
+                      {pub.name}
+                    </span>
+                    <span className="rounded-full border border-[#1f6b56] bg-[#143d32] px-2.5 py-0.5 text-xs font-semibold text-[#34d399]">
+                      {pub.country}
+                    </span>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-[#a1a1aa] transition-transform group-hover:translate-x-1 group-hover:text-white" />
+              </Link>
+            ))}
+          </div>
+        </section>
       </main>
+
+      <Footer />
     </div>
   );
 }

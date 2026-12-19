@@ -1,0 +1,474 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Eye, EyeOff, Globe } from "lucide-react";
+import { Suspense, useState } from "react";
+import { SunibLogo } from "@/components/SunibLogo";
+import { useStore } from "@/lib/store";
+
+function AuthCardContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get("tab") === "signup" ? "signup" : "login";
+  const { login, signUp } = useStore();
+
+  const [tab, setTab] = useState<"login" | "signup">(initialTab);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [error, setError] = useState("");
+
+  // Log In fields
+  const [identifier, setIdentifier] = useState("johndoe");
+  const [loginPassword, setLoginPassword] = useState("password123");
+
+  // Sign Up fields
+  const [username, setUsername] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [surname, setSurname] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState("");
+  const [gender, setGender] = useState<"M" | "F">("M");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!identifier.trim() || !loginPassword.trim()) {
+      setError("Please enter your username/email and password.");
+      return;
+    }
+    setError("");
+    login(identifier);
+    router.push("/");
+  };
+
+  const handleSignUp = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setError("");
+    signUp({
+      username: username.trim() || "newuser",
+      firstName: firstName.trim() || "New",
+      lastName: lastName.trim() || "User",
+      surname: surname.trim() || lastName.trim() || "User",
+      email: email.trim(),
+      phone: phone.trim(),
+      country: country.trim() || "Indonesia",
+      gender,
+      dateOfBirth,
+    });
+    router.push("/verify");
+  };
+
+  return (
+    <div className="grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#262628] shadow-2xl md:grid-cols-[1fr_1.4fr]">
+      {/* Left Brand Panel */}
+      <div className="flex flex-col justify-center bg-[radial-gradient(ellipse_at_top_left,_#313669_0%,_#27293c_45%,_#252528_95%)] p-10">
+        <Link href="/" className="w-fit">
+          <SunibLogo className="h-16 w-auto" />
+        </Link>
+
+        <span className="mt-8 inline-flex w-fit items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32]/90 px-3.5 py-1 text-xs font-semibold text-[#34d399]">
+          <Globe className="h-3.5 w-3.5" />
+          SDG 8 Creative Economy
+        </span>
+
+        <h1 className="mt-6 text-4xl leading-[1.15] font-extrabold tracking-tight text-white">
+          Discover and support game studios worldwide.
+        </h1>
+
+        <p className="mt-4 text-sm leading-relaxed text-[#a1a1aa]">
+          Access your PC game library, manage your wishlist, and purchase digital licenses with direct single-game checkout.
+        </p>
+      </div>
+
+      {/* Right Form Panel */}
+      <div className="p-8 md:p-10">
+        {/* Segmented Tab Switch */}
+        <div className="grid grid-cols-2 rounded-xl border border-[#3a3a3d] bg-[#202022] p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setTab("login");
+              setError("");
+            }}
+            className={`cursor-pointer rounded-lg py-2.5 text-sm font-semibold transition-colors ${
+              tab === "login"
+                ? "bg-[#3f3f44] text-white"
+                : "text-[#a1a1aa] hover:text-white"
+            }`}
+          >
+            Log In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab("signup");
+              setError("");
+            }}
+            className={`cursor-pointer rounded-lg py-2.5 text-sm font-semibold transition-colors ${
+              tab === "signup"
+                ? "bg-[#3f3f44] text-white"
+                : "text-[#a1a1aa] hover:text-white"
+            }`}
+          >
+            Sign Up
+          </button>
+        </div>
+
+        {tab === "login" ? (
+          <form onSubmit={handleLogin} className="mt-7 space-y-5">
+            <div>
+              <label
+                htmlFor="login-identifier"
+                className="block text-xs font-semibold text-[#e4e4e7]"
+              >
+                Email or Username
+              </label>
+              <input
+                id="login-identifier"
+                type="text"
+                required
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-semibold text-[#e4e4e7]"
+              >
+                Password
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  className="h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] pr-11 pl-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label="Toggle password visibility"
+                  className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-[#a1a1aa] hover:text-white"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {error && <p className="text-xs text-[#f87171]">{error}</p>}
+
+            <button
+              type="submit"
+              className="mt-2 h-12 w-full cursor-pointer rounded-xl bg-[#ffd000] text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+            >
+              Log In
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleSignUp} className="mt-6 space-y-5">
+            <p className="text-xs text-[#a1a1aa]">
+              Your profile details will appear on your Identity page.
+            </p>
+
+            {/* Identity */}
+            <div>
+              <h2 className="border-b border-[#3a3a3d] pb-2 text-base font-bold text-white">
+                Identity
+              </h2>
+              <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="su-username"
+                    className="block text-xs font-semibold text-[#e4e4e7]"
+                  >
+                    Username
+                  </label>
+                  <input
+                    id="su-username"
+                    type="text"
+                    required
+                    placeholder="Choose a username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="su-first"
+                    className="block text-xs font-semibold text-[#e4e4e7]"
+                  >
+                    First Name
+                  </label>
+                  <input
+                    id="su-first"
+                    type="text"
+                    required
+                    placeholder="Enter first name"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="su-last"
+                    className="block text-xs font-semibold text-[#e4e4e7]"
+                  >
+                    Last Name
+                  </label>
+                  <input
+                    id="su-last"
+                    type="text"
+                    required
+                    placeholder="Enter last name"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="su-surname"
+                    className="block text-xs font-semibold text-[#e4e4e7]"
+                  >
+                    Surname
+                  </label>
+                  <input
+                    id="su-surname"
+                    type="text"
+                    placeholder="Enter surname"
+                    value={surname}
+                    onChange={(e) => setSurname(e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Contact */}
+            <div>
+              <h2 className="border-b border-[#3a3a3d] pb-2 text-base font-bold text-white">
+                Contact
+              </h2>
+              <div className="mt-3.5 space-y-3.5">
+                <div>
+                  <label
+                    htmlFor="su-email"
+                    className="block text-xs font-semibold text-[#e4e4e7]"
+                  >
+                    Email
+                  </label>
+                  <input
+                    id="su-email"
+                    type="email"
+                    required
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="su-phone"
+                      className="block text-xs font-semibold text-[#e4e4e7]"
+                    >
+                      Phone
+                    </label>
+                    <input
+                      id="su-phone"
+                      type="tel"
+                      placeholder="+62 812-3456-7890"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="su-country"
+                      className="block text-xs font-semibold text-[#e4e4e7]"
+                    >
+                      Country
+                    </label>
+                    <input
+                      id="su-country"
+                      type="text"
+                      placeholder="Enter country"
+                      value={country}
+                      onChange={(e) => setCountry(e.target.value)}
+                      className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Personal */}
+            <div>
+              <h2 className="border-b border-[#3a3a3d] pb-2 text-base font-bold text-white">
+                Personal
+              </h2>
+              <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <span className="block text-xs font-semibold text-[#e4e4e7]">
+                    Gender
+                  </span>
+                  <div className="mt-1 grid h-10 grid-cols-2 overflow-hidden rounded-lg border border-[#44444a] bg-[#202022]">
+                    <button
+                      type="button"
+                      onClick={() => setGender("M")}
+                      className={`cursor-pointer text-sm font-semibold ${
+                        gender === "M"
+                          ? "bg-[#9aa3ff] text-[#111113]"
+                          : "text-[#d4d4d8]"
+                      }`}
+                    >
+                      M
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGender("F")}
+                      className={`cursor-pointer text-sm font-semibold ${
+                        gender === "F"
+                          ? "bg-[#9aa3ff] text-[#111113]"
+                          : "text-[#d4d4d8]"
+                      }`}
+                    >
+                      F
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="su-dob"
+                    className="block text-xs font-semibold text-[#e4e4e7]"
+                  >
+                    Date of Birth
+                  </label>
+                  <input
+                    id="su-dob"
+                    type="date"
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Security */}
+            <div>
+              <h2 className="border-b border-[#3a3a3d] pb-2 text-base font-bold text-white">
+                Security
+              </h2>
+              <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="su-password"
+                    className="block text-xs font-semibold text-[#e4e4e7]"
+                  >
+                    Password
+                  </label>
+                  <div className="relative mt-1">
+                    <input
+                      id="su-password"
+                      type={showPassword ? "text" : "password"}
+                      required
+                      placeholder="Create a password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] pr-10 pl-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label="Toggle password visibility"
+                      className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-[#a1a1aa]"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="su-confirm"
+                    className="block text-xs font-semibold text-[#e4e4e7]"
+                  >
+                    Confirm password
+                  </label>
+                  <div className="relative mt-1">
+                    <input
+                      id="su-confirm"
+                      type={showConfirm ? "text" : "password"}
+                      required
+                      placeholder="Re-enter your password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] pr-10 pl-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirm((prev) => !prev)}
+                      aria-label="Toggle confirm password visibility"
+                      className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-[#a1a1aa]"
+                    >
+                      {showConfirm ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {error && <p className="text-xs text-[#f87171]">{error}</p>}
+
+            <button
+              type="submit"
+              className="h-12 w-full cursor-pointer rounded-xl bg-[#ffd000] text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+            >
+              Create Account
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function AuthPage() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-[#1e1e20] px-4 py-12">
+      <Suspense fallback={<div className="text-sm text-[#a1a1aa]">Loading…</div>}>
+        <AuthCardContent />
+      </Suspense>
+    </main>
+  );
+}

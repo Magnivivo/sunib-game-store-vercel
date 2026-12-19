@@ -1,0 +1,388 @@
+"use client";
+
+import Link from "next/link";
+import { ShieldAlert, ShieldCheck } from "lucide-react";
+import { useState } from "react";
+import { Footer } from "@/components/Footer";
+import { Navbar } from "@/components/Navbar";
+import { computeAge, formatRupiah, getInitials } from "@/lib/format";
+import { useStore } from "@/lib/store";
+
+export default function AccountPage() {
+  const { user, orders, updateProfile } = useStore();
+  const [activeTab, setActiveTab] = useState<"details" | "orders">("details");
+
+  const [username, setUsername] = useState(user.username);
+  const [firstName, setFirstName] = useState(user.firstName);
+  const [lastName, setLastName] = useState(user.lastName);
+  const [surname, setSurname] = useState(user.surname);
+  const [phone, setPhone] = useState(user.phone);
+  const [country, setCountry] = useState(user.country);
+  const [gender, setGender] = useState<"M" | "F">(user.gender);
+  const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth);
+  const [savedNotice, setSavedNotice] = useState("");
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateProfile({
+      username: username.replace(/^@/, ""),
+      firstName,
+      lastName,
+      surname,
+      phone,
+      country,
+      gender,
+      dateOfBirth,
+    });
+    setSavedNotice("Changes saved.");
+    setTimeout(() => setSavedNotice(""), 2500);
+  };
+
+  return (
+    <div className="flex min-h-screen flex-col bg-[#1e1e20]">
+      <Navbar />
+
+      <main className="mx-auto w-full max-w-[1160px] flex-1 px-6 py-10 lg:px-8">
+        {/* Profile Header Card */}
+        <section className="flex flex-col items-start justify-between gap-5 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-5">
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[#2e3262] text-2xl font-extrabold text-white">
+              {getInitials(`${user.firstName} ${user.lastName}`)}
+            </span>
+            <div>
+              <h1 className="text-3xl font-extrabold text-white">
+                {user.firstName} {user.lastName}
+              </h1>
+              <p className="mt-1 text-sm text-[#a1a1aa]">
+                @{user.username} • {user.country} • Member since {user.memberSince}
+              </p>
+            </div>
+          </div>
+
+          {user.verified ? (
+            <Link
+              href="/verify"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32] px-4 py-1.5 text-xs font-semibold text-[#34d399]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Verified Account
+            </Link>
+          ) : (
+            <Link
+              href="/verify"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#92400e] bg-[#3b2610] px-4 py-1.5 text-xs font-semibold text-[#fbbf24]"
+            >
+              <ShieldAlert className="h-3.5 w-3.5" />
+              Verify Email
+            </Link>
+          )}
+        </section>
+
+        {/* Tabs */}
+        <div className="mt-8 flex items-center gap-8 border-b border-[#343438]">
+          <button
+            type="button"
+            onClick={() => setActiveTab("details")}
+            className={`relative cursor-pointer pb-3.5 text-sm font-semibold transition-colors ${
+              activeTab === "details"
+                ? "text-[#a5adff]"
+                : "text-[#a1a1aa] hover:text-white"
+            }`}
+          >
+            Account Details
+            {activeTab === "details" && (
+              <span className="absolute right-0 bottom-0 left-0 h-[2.5px] rounded-full bg-[#8b95f6]" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("orders")}
+            className={`relative cursor-pointer pb-3.5 text-sm font-semibold transition-colors ${
+              activeTab === "orders"
+                ? "text-[#a5adff]"
+                : "text-[#a1a1aa] hover:text-white"
+            }`}
+          >
+            Order &amp; Payment History
+            {activeTab === "orders" && (
+              <span className="absolute right-0 bottom-0 left-0 h-[2.5px] rounded-full bg-[#8b95f6]" />
+            )}
+          </button>
+        </div>
+
+        {/* Tab Body */}
+        {activeTab === "details" ? (
+          <form
+            onSubmit={handleSave}
+            className="mt-7 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7"
+          >
+            {/* Identity */}
+            <div>
+              <h2 className="border-b border-[#3a3a3d] pb-3 text-lg font-bold text-white">
+                Identity
+              </h2>
+              <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="acc-username"
+                    className="block text-xs font-semibold text-[#d4d4d8]"
+                  >
+                    Username
+                  </label>
+                  <input
+                    id="acc-username"
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="acc-first"
+                    className="block text-xs font-semibold text-[#d4d4d8]"
+                  >
+                    First Name
+                  </label>
+                  <input
+                    id="acc-first"
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="acc-last"
+                    className="block text-xs font-semibold text-[#d4d4d8]"
+                  >
+                    Last Name
+                  </label>
+                  <input
+                    id="acc-last"
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="acc-surname"
+                    className="block text-xs font-semibold text-[#d4d4d8]"
+                  >
+                    Surname
+                  </label>
+                  <input
+                    id="acc-surname"
+                    type="text"
+                    value={surname}
+                    onChange={(e) => setSurname(e.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Contact */}
+            <div className="mt-8">
+              <h2 className="border-b border-[#3a3a3d] pb-3 text-lg font-bold text-white">
+                Contact
+              </h2>
+              <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="acc-email"
+                    className="block text-xs font-semibold text-[#d4d4d8]"
+                  >
+                    Email (Read-Only)
+                  </label>
+                  <input
+                    id="acc-email"
+                    type="email"
+                    readOnly
+                    value={user.email}
+                    className="mt-1.5 h-11 w-full cursor-not-allowed rounded-xl border border-[#3a3a3d] bg-[#36363c] px-4 text-sm text-[#c4c4cc] outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="acc-phone"
+                    className="block text-xs font-semibold text-[#d4d4d8]"
+                  >
+                    Phone
+                  </label>
+                  <input
+                    id="acc-phone"
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="acc-country"
+                    className="block text-xs font-semibold text-[#d4d4d8]"
+                  >
+                    Country
+                  </label>
+                  <input
+                    id="acc-country"
+                    type="text"
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Personal */}
+            <div className="mt-8">
+              <h2 className="border-b border-[#3a3a3d] pb-3 text-lg font-bold text-white">
+                Personal
+              </h2>
+              <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3">
+                <div>
+                  <span className="block text-xs font-semibold text-[#d4d4d8]">
+                    Gender
+                  </span>
+                  <div className="mt-1.5 grid h-11 grid-cols-2 overflow-hidden rounded-xl border border-[#44444a] bg-[#202022]">
+                    <button
+                      type="button"
+                      onClick={() => setGender("M")}
+                      className={`cursor-pointer text-sm font-bold transition-colors ${
+                        gender === "M"
+                          ? "bg-[#9aa3ff] text-[#111113]"
+                          : "text-[#d4d4d8] hover:text-white"
+                      }`}
+                    >
+                      M
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGender("F")}
+                      className={`cursor-pointer text-sm font-bold transition-colors ${
+                        gender === "F"
+                          ? "bg-[#9aa3ff] text-[#111113]"
+                          : "text-[#d4d4d8] hover:text-white"
+                      }`}
+                    >
+                      F
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label
+                    htmlFor="acc-dob"
+                    className="block text-xs font-semibold text-[#d4d4d8]"
+                  >
+                    Date of Birth
+                  </label>
+                  <input
+                    id="acc-dob"
+                    type="date"
+                    value={dateOfBirth}
+                    onChange={(e) => setDateOfBirth(e.target.value)}
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="acc-age"
+                    className="block text-xs font-semibold text-[#d4d4d8]"
+                  >
+                    Computed Age
+                  </label>
+                  <input
+                    id="acc-age"
+                    type="text"
+                    readOnly
+                    value={computeAge(dateOfBirth)}
+                    className="mt-1.5 h-11 w-full cursor-not-allowed rounded-xl border border-[#3a3a3d] bg-[#36363c] px-4 text-sm text-[#c4c4cc] outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 flex items-center justify-between border-t border-[#3a3a3d] pt-6">
+              <span className="text-sm font-medium text-[#34d399]">
+                {savedNotice}
+              </span>
+              <button
+                type="submit"
+                className="cursor-pointer rounded-xl bg-[#ffd000] px-7 py-3 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+              >
+                Save Changes
+              </button>
+            </div>
+          </form>
+        ) : (
+          <section className="mt-7 overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#262628]">
+            {orders.length === 0 ? (
+              <p className="p-10 text-center text-sm text-[#a1a1aa]">
+                No orders yet.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-left text-sm">
+                  <thead className="border-b border-[#3a3a3d] bg-[#202022] text-xs font-semibold tracking-wider text-[#a1a1aa] uppercase">
+                    <tr>
+                      <th className="px-6 py-4">Order ID</th>
+                      <th className="px-6 py-4">Game</th>
+                      <th className="px-6 py-4">Publisher</th>
+                      <th className="px-6 py-4">Method</th>
+                      <th className="px-6 py-4">Date</th>
+                      <th className="px-6 py-4 text-right">Amount</th>
+                      <th className="px-6 py-4 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#343438]">
+                    {orders.map((order) => (
+                      <tr key={order.id} className="hover:bg-[#2c2c30]">
+                        <td className="px-6 py-4 font-mono text-xs text-[#d4d4d8]">
+                          {order.id}
+                        </td>
+                        <td className="px-6 py-4 font-semibold text-white">
+                          <Link
+                            href={`/games/${order.gameId}`}
+                            className="hover:text-[#a5adff]"
+                          >
+                            {order.gameTitle}
+                          </Link>
+                        </td>
+                        <td className="px-6 py-4 text-[#a1a1aa]">
+                          {order.publisherName}
+                        </td>
+                        <td className="px-6 py-4 text-[#d4d4d8]">
+                          {order.paymentMethod === "credit_card"
+                            ? "Credit Card"
+                            : "E-Wallet"}
+                        </td>
+                        <td className="px-6 py-4 text-[#a1a1aa]">
+                          {order.createdAt}
+                        </td>
+                        <td className="px-6 py-4 text-right font-bold text-white">
+                          {formatRupiah(order.amount)}
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <span className="rounded-full border border-[#1f6b56] bg-[#143d32] px-2.5 py-0.5 text-xs font-semibold text-[#34d399]">
+                            {order.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
