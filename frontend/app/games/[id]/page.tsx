@@ -84,9 +84,9 @@ function GameDetailContent() {
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1400px] flex-1 px-6 py-8 lg:px-8">
+      <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-sm text-[#a1a1aa]" aria-label="Breadcrumb">
+        <nav className="flex flex-wrap items-center gap-2 text-sm text-[#a1a1aa]" aria-label="Breadcrumb">
           <Link href="/" className="hover:text-white">
             Store
           </Link>
@@ -97,14 +97,14 @@ function GameDetailContent() {
         </nav>
 
         {/* Two-column Content */}
-        <div className="mt-6 grid grid-cols-1 gap-7 lg:grid-cols-[1fr_390px]">
+        <div className="mt-6 grid grid-cols-1 gap-6 sm:gap-7 lg:grid-cols-[1fr_390px]">
           {/* Left Column */}
-          <div className="flex flex-col gap-6">
+          <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
             {/* Banner */}
-            <div className="relative overflow-hidden rounded-2xl border border-[#3a3a3d] p-8 md:min-h-[300px]">
+            <div className="relative overflow-hidden rounded-2xl border border-[#3a3a3d] p-5 sm:p-8 md:min-h-[300px]">
               <GameBannerArt theme={game.artworkTheme} variant="detail" />
 
-              <div className="relative z-10 flex h-full flex-col justify-between gap-20">
+              <div className="relative z-10 flex h-full flex-col justify-between gap-12 sm:gap-20">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="rounded-full bg-black/45 px-3.5 py-1 text-xs font-semibold text-white">
                     {game.category}
@@ -121,7 +121,7 @@ function GameDetailContent() {
                   <p className="text-xs font-bold tracking-[0.14em] text-[#a5adff] uppercase">
                     PC DIGITAL LICENSE
                   </p>
-                  <h1 className="mt-2 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+                  <h1 className="mt-2 break-words text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
                     {game.title}
                   </h1>
                 </div>
@@ -129,8 +129,8 @@ function GameDetailContent() {
             </div>
 
             {/* About This Game */}
-            <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7">
-              <h2 className="text-2xl font-bold text-white">About This Game</h2>
+            <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7">
+              <h2 className="text-xl font-bold text-white sm:text-2xl">About This Game</h2>
               <p className="mt-3 text-base leading-relaxed text-[#d4d4d8]">
                 {game.description}
               </p>
@@ -147,9 +147,9 @@ function GameDetailContent() {
             </section>
 
             {/* System Requirements */}
-            <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7">
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="text-2xl font-bold text-white">
+            <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                <h2 className="text-xl font-bold text-white sm:text-2xl">
                   System Requirements
                 </h2>
                 <span className="text-xs font-semibold text-[#a1a1aa]">
@@ -207,10 +207,10 @@ function GameDetailContent() {
             </section>
 
             {/* Community Reviews */}
-            <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7">
+            <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-2xl font-bold text-white">
+                  <h2 className="text-xl font-bold text-white sm:text-2xl">
                     Community Reviews
                   </h2>
                   <p className="mt-1 text-sm text-[#a1a1aa]">
@@ -262,7 +262,7 @@ function GameDetailContent() {
                     if (reviewNotice) setReviewNotice("");
                   }}
                   placeholder="Share your thoughts on gameplay, performance, and story..."
-                  className="mt-1.5 w-full rounded-xl border border-[#44444a] bg-[#28282b] p-3.5 text-sm text-[#f5f5f7] placeholder-[#8b8b94] outline-none focus:border-[#8b95f6]"
+                  className="mt-1.5 w-full rounded-xl border border-[#44444a] bg-[#28282b] p-3.5 text-base text-[#f5f5f7] placeholder-[#8b8b94] outline-none focus:border-[#8b95f6] sm:text-sm"
                 />
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -297,7 +297,7 @@ function GameDetailContent() {
                       </div>
                       <StarRating value={rev.rating} size="sm" />
                     </div>
-                    <p className="mt-3 text-sm text-[#e4e4e7]">
+                    <p className="mt-3 break-words text-sm text-[#e4e4e7]">
                       &ldquo;{rev.comment}&rdquo;
                     </p>
                   </article>
@@ -377,25 +377,25 @@ function GameDetailContent() {
             {publisher && (
               <Link
                 href={`/publishers/${publisher.id}`}
-                className="group flex items-center justify-between rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 transition-colors hover:border-[#60606b]"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 transition-colors hover:border-[#60606b]"
               >
-                <div className="flex items-center gap-3.5">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#2e3262] text-base font-bold text-[#e0e7ff]">
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2e3262] text-base font-bold text-[#e0e7ff]">
                     {publisher.initials}
                   </span>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs text-[#a1a1aa]">Published by</p>
-                    <div className="mt-0.5 flex items-center gap-2">
-                      <span className="text-base font-bold text-white">
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                      <span className="truncate text-base font-bold text-white">
                         {publisher.name}
                       </span>
-                      <span className="rounded-full border border-[#1f6b56] bg-[#143d32] px-2 py-0.5 text-[11px] font-semibold text-[#34d399]">
+                      <span className="shrink-0 rounded-full border border-[#1f6b56] bg-[#143d32] px-2 py-0.5 text-[11px] font-semibold text-[#34d399]">
                         {publisher.country}
                       </span>
                     </div>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-[#a1a1aa] transition-transform group-hover:translate-x-1 group-hover:text-white" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#a1a1aa] transition-transform group-hover:translate-x-1 group-hover:text-white" />
               </Link>
             )}
           </aside>

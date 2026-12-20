@@ -70,17 +70,17 @@ function AuthCardContent() {
   return (
     <div className="grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#262628] shadow-2xl md:grid-cols-[1fr_1.4fr]">
       {/* Left Brand Panel */}
-      <div className="flex flex-col justify-center bg-[radial-gradient(ellipse_at_top_left,_#313669_0%,_#27293c_45%,_#252528_95%)] p-10">
+      <div className="flex flex-col justify-center bg-[radial-gradient(ellipse_at_top_left,_#313669_0%,_#27293c_45%,_#252528_95%)] p-6 sm:p-10">
         <Link href="/" className="w-fit">
-          <SunibLogo className="h-16 w-auto" />
+          <SunibLogo className="h-14 w-auto sm:h-16" />
         </Link>
 
-        <span className="mt-8 inline-flex w-fit items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32]/90 px-3.5 py-1 text-xs font-semibold text-[#34d399]">
+        <span className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32]/90 px-3.5 py-1 text-xs font-semibold text-[#34d399] sm:mt-8">
           <Globe className="h-3.5 w-3.5" />
           SDG 8 Creative Economy
         </span>
 
-        <h1 className="mt-6 text-4xl leading-[1.15] font-extrabold tracking-tight text-white">
+        <h1 className="mt-5 text-3xl leading-[1.15] font-extrabold tracking-tight text-white sm:mt-6 sm:text-4xl">
           Discover and support game studios worldwide.
         </h1>
 
@@ -90,7 +90,7 @@ function AuthCardContent() {
       </div>
 
       {/* Right Form Panel */}
-      <div className="p-8 md:p-10">
+      <div className="p-5 sm:p-8 md:p-10">
         {/* Segmented Tab Switch */}
         <div className="grid grid-cols-2 rounded-xl border border-[#3a3a3d] bg-[#202022] p-1">
           <button
@@ -138,7 +138,7 @@ function AuthCardContent() {
                 required
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
               />
             </div>
 
@@ -156,7 +156,7 @@ function AuthCardContent() {
                   required
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] pr-11 pl-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                  className="h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] pr-11 pl-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                 />
                 <button
                   type="button"
@@ -208,7 +208,7 @@ function AuthCardContent() {
                     placeholder="Choose a username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div>
@@ -225,7 +225,7 @@ function AuthCardContent() {
                     placeholder="Enter first name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div>
@@ -242,7 +242,7 @@ function AuthCardContent() {
                     placeholder="Enter last name"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div>
@@ -258,7 +258,7 @@ function AuthCardContent() {
                     placeholder="Enter surname"
                     value={surname}
                     onChange={(e) => setSurname(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
               </div>
@@ -284,7 +284,7 @@ function AuthCardContent() {
                     placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                    className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -301,7 +301,7 @@ function AuthCardContent() {
                       placeholder="+62 812-3456-7890"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                      className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                     />
                   </div>
                   <div>
@@ -317,7 +317,7 @@ function AuthCardContent() {
                       placeholder="Enter country"
                       value={country}
                       onChange={(e) => setCountry(e.target.value)}
-                      className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                      className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                     />
                   </div>
                 </div>
@@ -398,7 +398,7 @@ function AuthCardContent() {
                       placeholder="Create a password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] pr-10 pl-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                      className="h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] pr-10 pl-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                     />
                     <button
                       type="button"
@@ -429,7 +429,7 @@ function AuthCardContent() {
                       placeholder="Re-enter your password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] pr-10 pl-3.5 text-sm text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6]"
+                      className="h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] pr-10 pl-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                     />
                     <button
                       type="button"

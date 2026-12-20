@@ -51,30 +51,31 @@ function CheckoutContent() {
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
       {/* Minimal Checkout Header */}
       <header className="border-b border-[#343438] bg-[#202022]">
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Link
             href={`/games/${game.id}`}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#d4d4d8] transition-colors hover:text-white"
+            className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-[#d4d4d8] transition-colors hover:text-white sm:gap-2"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Game
+            <span className="hidden sm:inline">Back to Game</span>
+            <span className="sm:hidden">Back</span>
           </Link>
 
-          <Link href="/">
-            <SunibLogo className="h-10 w-auto" />
+          <Link href="/" className="shrink-0">
+            <SunibLogo className="h-8 w-auto sm:h-10" />
           </Link>
 
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d4d4d8]">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#d4d4d8]">
             <Lock className="h-3.5 w-3.5 text-[#34d399]" />
-            Single-Game Checkout
+            <span className="hidden sm:inline">Single-Game Checkout</span>
           </span>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
-        <div className="border-b border-[#343438] pb-6">
-          <h1 className="text-4xl font-bold tracking-tight text-white">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+        <div className="border-b border-[#343438] pb-5 sm:pb-6">
+          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
             Complete Your Order
           </h1>
           <p className="mt-1.5 text-sm text-[#a1a1aa]">
@@ -82,10 +83,10 @@ function CheckoutContent() {
           </p>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-7 md:grid-cols-[1fr_1.35fr]">
+        <div className="mt-6 grid grid-cols-1 gap-6 sm:mt-8 sm:gap-7 md:grid-cols-[1fr_1.35fr]">
           {/* Order Summary */}
-          <section className="self-start rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7">
-            <h2 className="text-2xl font-bold text-white">Order Summary</h2>
+          <section className="self-start rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7">
+            <h2 className="text-xl font-bold text-white sm:text-2xl">Order Summary</h2>
 
             <div className="mt-6 flex items-center gap-4 rounded-xl border border-[#3a3a3d] bg-[#202022] p-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2e3262] text-sm font-bold text-[#e0e7ff]">
@@ -123,9 +124,9 @@ function CheckoutContent() {
           {/* Payment Form */}
           <form
             onSubmit={handlePay}
-            className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7"
+            className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7"
           >
-            <h2 className="text-2xl font-bold text-white">
+            <h2 className="text-xl font-bold text-white sm:text-2xl">
               Select Payment Method
             </h2>
             <p className="mt-1 text-sm text-[#a1a1aa]">
@@ -202,7 +203,7 @@ function CheckoutContent() {
                     required
                     value={cardholderName}
                     onChange={(e) => setCardholderName(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div>
@@ -218,7 +219,7 @@ function CheckoutContent() {
                     required
                     value={cardNumber}
                     onChange={(e) => setCardNumber(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
               </div>
@@ -267,7 +268,7 @@ function CheckoutContent() {
           aria-modal="true"
           aria-labelledby="payment-success-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[#3f3f46] bg-[#262628] p-8 text-center shadow-2xl">
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#3f3f46] bg-[#262628] p-5 text-center shadow-2xl sm:p-8">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#0f5c46] text-[#34d399]">
               <CheckCircle2 className="h-6 w-6" />
             </span>

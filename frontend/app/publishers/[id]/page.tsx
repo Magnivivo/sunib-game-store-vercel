@@ -50,9 +50,9 @@ function PublisherProfileContent() {
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1400px] flex-1 px-6 py-8 lg:px-8">
+      <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {/* Breadcrumb */}
-        <nav className="flex items-center gap-2 text-sm text-[#a1a1aa]" aria-label="Breadcrumb">
+        <nav className="flex flex-wrap items-center gap-2 text-sm text-[#a1a1aa]" aria-label="Breadcrumb">
           <Link href="/" className="hover:text-white">
             Store
           </Link>
@@ -61,10 +61,10 @@ function PublisherProfileContent() {
         </nav>
 
         {/* Publisher Header Card */}
-        <section className="mt-6 flex flex-col items-start justify-between gap-6 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7 md:flex-row md:items-center">
-          <div className="flex items-center gap-5">
+        <section className="mt-6 flex flex-col items-start justify-between gap-5 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:gap-6 sm:p-7 md:flex-row md:items-center">
+          <div className="flex min-w-0 items-center gap-4 sm:gap-5">
             <span
-              className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl text-2xl font-extrabold text-white ${
+              className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white sm:h-20 sm:w-20 sm:text-2xl ${
                 publisher.accentColor === "emerald"
                   ? "bg-[#155346] text-[#6ee7b7]"
                   : "bg-[#2e3262] text-[#e0e7ff]"
@@ -72,12 +72,12 @@ function PublisherProfileContent() {
             >
               {publisher.initials}
             </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-3xl font-extrabold tracking-tight text-white">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <h1 className="break-words text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                   {publisher.name}
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32] px-3 py-1 text-xs font-semibold text-[#34d399]">
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32] px-3 py-1 text-xs font-semibold text-[#34d399]">
                   <Globe className="h-3.5 w-3.5" />
                   {publisher.country}
                 </span>
@@ -89,25 +89,25 @@ function PublisherProfileContent() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
             <a
               href={`https://${publisher.website}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b]"
+              className="inline-flex max-w-full items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
             >
-              <Globe className="h-4 w-4 text-[#8b95f6]" />
+              <Globe className="h-4 w-4 shrink-0 text-[#8b95f6]" />
               {publisher.website}
             </a>
             <button
               type="button"
               onClick={handleCopyEmail}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b]"
+              className="inline-flex max-w-full cursor-pointer items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
             >
               {copied ? (
-                <Mail className="h-4 w-4 text-[#34d399]" />
+                <Mail className="h-4 w-4 shrink-0 text-[#34d399]" />
               ) : (
-                <Copy className="h-4 w-4 text-[#a1a1aa]" />
+                <Copy className="h-4 w-4 shrink-0 text-[#a1a1aa]" />
               )}
               {copied ? "Copied!" : publisher.email}
             </button>

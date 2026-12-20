@@ -42,18 +42,18 @@ export default function AccountPage() {
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1160px] flex-1 px-6 py-10 lg:px-8">
+      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
         {/* Profile Header Card */}
-        <section className="flex flex-col items-start justify-between gap-5 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7 sm:flex-row sm:items-center">
-          <div className="flex items-center gap-5">
-            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[#2e3262] text-2xl font-extrabold text-white">
+        <section className="flex flex-col items-start justify-between gap-5 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:flex-row sm:items-center sm:p-7">
+          <div className="flex min-w-0 items-center gap-4 sm:gap-5">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#2e3262] text-xl font-extrabold text-white sm:h-20 sm:w-20 sm:text-2xl">
               {getInitials(`${user.firstName} ${user.lastName}`)}
             </span>
-            <div>
-              <h1 className="text-3xl font-extrabold text-white">
+            <div className="min-w-0">
+              <h1 className="break-words text-2xl font-extrabold text-white sm:text-3xl">
                 {user.firstName} {user.lastName}
               </h1>
-              <p className="mt-1 text-sm text-[#a1a1aa]">
+              <p className="mt-1 break-words text-sm text-[#a1a1aa]">
                 @{user.username} • {user.country} • Member since {user.memberSince}
               </p>
             </div>
@@ -79,11 +79,11 @@ export default function AccountPage() {
         </section>
 
         {/* Tabs */}
-        <div className="mt-8 flex items-center gap-8 border-b border-[#343438]">
+        <div className="mt-8 flex items-center gap-5 overflow-x-auto border-b border-[#343438] sm:gap-8">
           <button
             type="button"
             onClick={() => setActiveTab("details")}
-            className={`relative cursor-pointer pb-3.5 text-sm font-semibold transition-colors ${
+            className={`relative shrink-0 cursor-pointer whitespace-nowrap pb-3.5 text-sm font-semibold transition-colors ${
               activeTab === "details"
                 ? "text-[#a5adff]"
                 : "text-[#a1a1aa] hover:text-white"
@@ -97,7 +97,7 @@ export default function AccountPage() {
           <button
             type="button"
             onClick={() => setActiveTab("orders")}
-            className={`relative cursor-pointer pb-3.5 text-sm font-semibold transition-colors ${
+            className={`relative shrink-0 cursor-pointer whitespace-nowrap pb-3.5 text-sm font-semibold transition-colors ${
               activeTab === "orders"
                 ? "text-[#a5adff]"
                 : "text-[#a1a1aa] hover:text-white"
@@ -114,7 +114,7 @@ export default function AccountPage() {
         {activeTab === "details" ? (
           <form
             onSubmit={handleSave}
-            className="mt-7 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7"
+            className="mt-7 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7"
           >
             {/* Identity */}
             <div>
@@ -134,7 +134,7 @@ export default function AccountPage() {
                     type="text"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div>
@@ -149,7 +149,7 @@ export default function AccountPage() {
                     type="text"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div>
@@ -164,7 +164,7 @@ export default function AccountPage() {
                     type="text"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div>
@@ -179,7 +179,7 @@ export default function AccountPage() {
                     type="text"
                     value={surname}
                     onChange={(e) => setSurname(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
               </div>
@@ -203,7 +203,7 @@ export default function AccountPage() {
                     type="email"
                     readOnly
                     value={user.email}
-                    className="mt-1.5 h-11 w-full cursor-not-allowed rounded-xl border border-[#3a3a3d] bg-[#36363c] px-4 text-sm text-[#c4c4cc] outline-none"
+                    className="mt-1.5 h-11 w-full cursor-not-allowed rounded-xl border border-[#3a3a3d] bg-[#36363c] px-4 text-base text-[#c4c4cc] outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -218,7 +218,7 @@ export default function AccountPage() {
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -233,7 +233,7 @@ export default function AccountPage() {
                     type="text"
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
               </div>
@@ -286,7 +286,7 @@ export default function AccountPage() {
                     type="date"
                     value={dateOfBirth}
                     onChange={(e) => setDateOfBirth(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-sm text-white outline-none focus:border-[#8b95f6]"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div>
@@ -301,13 +301,13 @@ export default function AccountPage() {
                     type="text"
                     readOnly
                     value={computeAge(dateOfBirth)}
-                    className="mt-1.5 h-11 w-full cursor-not-allowed rounded-xl border border-[#3a3a3d] bg-[#36363c] px-4 text-sm text-[#c4c4cc] outline-none"
+                    className="mt-1.5 h-11 w-full cursor-not-allowed rounded-xl border border-[#3a3a3d] bg-[#36363c] px-4 text-base text-[#c4c4cc] outline-none sm:text-sm"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="mt-8 flex items-center justify-between border-t border-[#3a3a3d] pt-6">
+            <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#3a3a3d] pt-6">
               <span className="text-sm font-medium text-[#34d399]">
                 {savedNotice}
               </span>

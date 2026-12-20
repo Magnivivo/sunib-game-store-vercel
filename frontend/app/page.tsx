@@ -71,23 +71,23 @@ export default function StorefrontPage() {
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1400px] flex-1 px-6 py-10 lg:px-8">
+      <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
         {/* Heading */}
         <section>
-          <h1 className="text-4xl font-bold tracking-tight text-white">
+          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
             Storefront
           </h1>
-          <p className="mt-1.5 text-base text-[#a1a1aa]">
+          <p className="mt-1.5 text-sm text-[#a1a1aa] sm:text-base">
             Discover PC games and the studios behind them.
           </p>
         </section>
 
         {/* Featured Hero Banner */}
         {featuredGame && (
-          <section className="relative mt-7 overflow-hidden rounded-2xl border border-[#3a3a3d] p-8 md:p-11">
+          <section className="relative mt-6 overflow-hidden rounded-2xl border border-[#3a3a3d] p-5 sm:mt-7 sm:p-8 md:p-11">
             <GameBannerArt theme={featuredGame.artworkTheme} variant="hero" />
 
-            <div className="relative z-10 flex min-h-[260px] flex-col justify-between">
+            <div className="relative z-10 flex min-h-[220px] flex-col justify-between sm:min-h-[260px]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32]/90 px-3.5 py-1.5 text-xs font-semibold text-[#34d399]">
                   <Globe className="h-3.5 w-3.5" />
@@ -100,22 +100,22 @@ export default function StorefrontPage() {
                 </span>
               </div>
 
-              <div className="mt-14 flex flex-col items-start justify-between gap-6 md:flex-row md:items-end">
+              <div className="mt-8 flex flex-col items-start justify-between gap-5 sm:mt-14 sm:gap-6 md:flex-row md:items-end">
                 <div className="max-w-xl">
                   <p className="text-xs font-bold tracking-[0.14em] text-[#a5adff] uppercase">
                     {featuredGame.category} • PC DIGITAL LICENSE
                   </p>
-                  <h2 className="mt-2 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+                  <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
                     {featuredGame.title}
                   </h2>
-                  <p className="mt-3 text-base leading-relaxed text-[#d4d4d8]">
+                  <p className="mt-3 text-sm leading-relaxed text-[#d4d4d8] sm:text-base">
                     {featuredGame.shortSubtitle} — Step into a richly detailed historical world crafted by {featuredPublisher?.name ?? "the studio"} with direct creator support and instant library delivery.
                   </p>
                 </div>
 
                 <Link
                   href={`/games/${featuredGame.id}`}
-                  className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#ffd000] px-7 py-3.5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+                  className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#ffd000] px-7 py-3.5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400] sm:w-auto"
                 >
                   View Game
                   <ArrowRight className="h-4 w-4" />
@@ -202,7 +202,7 @@ export default function StorefrontPage() {
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value as SortMode)}
                 aria-label="Sort games"
-                className="h-9 cursor-pointer rounded-lg border border-[#3f3f46] bg-[#262628] px-3 pr-8 text-sm font-medium text-[#f5f5f7] outline-none transition-colors focus:border-[#8b95f6]"
+                className="h-9 cursor-pointer rounded-lg border border-[#3f3f46] bg-[#262628] px-3 pr-8 text-base font-medium text-[#f5f5f7] outline-none transition-colors focus:border-[#8b95f6] sm:text-sm"
               >
                 <option value="highest_rated">Highest Rated</option>
                 <option value="price_asc">Price: Low to High</option>
@@ -256,16 +256,16 @@ export default function StorefrontPage() {
             </span>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-3">
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
             {publishers.map((pub) => (
               <Link
                 key={pub.id}
                 href={`/publishers/${pub.id}`}
-                className="group flex items-center justify-between rounded-2xl border border-[#3a3a3d] bg-[#28282b] p-5 transition-colors hover:border-[#60606b]"
+                className="group flex items-center justify-between gap-3 rounded-2xl border border-[#3a3a3d] bg-[#28282b] p-4 transition-colors hover:border-[#60606b] sm:p-5"
               >
-                <div className="flex items-center gap-4">
+                <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                   <span
-                    className={`flex h-12 w-12 items-center justify-center rounded-xl text-base font-bold text-white ${
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white sm:h-12 sm:w-12 sm:text-base ${
                       pub.accentColor === "emerald"
                         ? "bg-[#155346] text-[#6ee7b7]"
                         : "bg-[#2e3262] text-[#e0e7ff]"
@@ -273,16 +273,16 @@ export default function StorefrontPage() {
                   >
                     {pub.initials}
                   </span>
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-lg font-bold text-white">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="truncate text-base font-bold text-white sm:text-lg">
                       {pub.name}
                     </span>
-                    <span className="rounded-full border border-[#1f6b56] bg-[#143d32] px-2.5 py-0.5 text-xs font-semibold text-[#34d399]">
+                    <span className="shrink-0 rounded-full border border-[#1f6b56] bg-[#143d32] px-2.5 py-0.5 text-xs font-semibold text-[#34d399]">
                       {pub.country}
                     </span>
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-[#a1a1aa] transition-transform group-hover:translate-x-1 group-hover:text-white" />
+                <ArrowRight className="h-4 w-4 shrink-0 text-[#a1a1aa] transition-transform group-hover:translate-x-1 group-hover:text-white" />
               </Link>
             ))}
           </div>

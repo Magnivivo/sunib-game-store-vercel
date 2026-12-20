@@ -31,10 +31,10 @@ export function GameCard({ game, subtitleMode = "publisher" }: GameCardProps) {
       className="group flex flex-col overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#28282b] transition-all hover:border-[#60606b] hover:shadow-xl"
     >
       {/* Artwork Banner */}
-      <div className="relative flex h-56 flex-col justify-between p-5">
+      <div className="relative flex h-48 flex-col justify-between p-4 sm:h-56 sm:p-5">
         <GameBannerArt theme={game.artworkTheme} variant="card" />
 
-        <div className="relative z-10 flex items-center justify-between gap-2">
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
           <span className="rounded-full bg-black/45 px-3 py-1 text-xs font-semibold text-[#f5f5f7] backdrop-blur-sm">
             {game.category}
           </span>
@@ -46,23 +46,23 @@ export function GameCard({ game, subtitleMode = "publisher" }: GameCardProps) {
           )}
         </div>
 
-        <div className="relative z-10">
-          <p className={`text-xs font-bold tracking-wider uppercase ${labelColor}`}>
+        <div className="relative z-10 min-w-0">
+          <p className={`truncate text-xs font-bold tracking-wider uppercase ${labelColor}`}>
             {publisher ? `${publisher.name} • ${publisher.country}` : "Unknown"}
           </p>
-          <h3 className="mt-1 text-2xl font-bold tracking-tight text-white">
+          <h3 className="mt-1 break-words text-xl font-bold tracking-tight text-white sm:text-2xl">
             {game.title}
           </h3>
         </div>
       </div>
 
       {/* Footer Info */}
-      <div className="flex flex-1 flex-col justify-between bg-[#2b2b2e] p-5">
-        <div>
-          <h4 className="text-base font-bold text-[#f5f5f7] group-hover:text-white">
+      <div className="flex flex-1 flex-col justify-between bg-[#2b2b2e] p-4 sm:p-5">
+        <div className="min-w-0">
+          <h4 className="break-words text-base font-bold text-[#f5f5f7] group-hover:text-white">
             {game.title}
           </h4>
-          <p className="mt-0.5 text-sm text-[#a1a1aa]">
+          <p className="mt-0.5 truncate text-sm text-[#a1a1aa]">
             {subtitleMode === "genre" ? game.shortSubtitle : publisher?.name ?? "—"}
           </p>
         </div>

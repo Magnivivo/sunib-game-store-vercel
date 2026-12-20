@@ -28,7 +28,7 @@ export function StarRating({
               type="button"
               onClick={() => onChange?.(star)}
               aria-label={`Rate ${star} out of 5 stars`}
-              className="cursor-pointer transition-transform hover:scale-110"
+              className="-m-1 cursor-pointer rounded-md p-1 transition-transform hover:scale-110"
             >
               <Star
                 className={`${iconClass} ${

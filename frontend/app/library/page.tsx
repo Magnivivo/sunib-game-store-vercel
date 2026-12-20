@@ -54,9 +54,9 @@ function LibraryContent() {
     : undefined;
 
   return (
-    <main className="mx-auto w-full max-w-[1400px] flex-1 px-6 py-10 lg:px-8">
-      <section className="border-b border-[#343438] pb-6">
-        <h1 className="text-4xl font-bold tracking-tight text-white">
+    <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
+      <section className="border-b border-[#343438] pb-5 sm:pb-6">
+        <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
           My Game Library
         </h1>
         <p className="mt-1.5 text-sm text-[#a1a1aa]">
@@ -90,7 +90,7 @@ function LibraryContent() {
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
                 placeholder="Filter your library..."
-                className="h-10 w-full rounded-lg border border-[#3f3f46] bg-[#202022] pr-3 pl-10 text-sm text-white placeholder-[#8b8b94] outline-none focus:border-[#8b95f6]"
+                className="h-10 w-full rounded-lg border border-[#3f3f46] bg-[#202022] pr-3 pl-10 text-base text-white placeholder-[#8b8b94] outline-none focus:border-[#8b95f6] sm:text-sm"
               />
             </div>
 
@@ -112,7 +112,7 @@ function LibraryContent() {
                         : "border-[#3a3a3d] bg-[#202022] hover:border-[#60606b]"
                     }`}
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <span
                         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white ${
                           game.artworkTheme === "teal"
@@ -124,16 +124,16 @@ function LibraryContent() {
                       >
                         {getInitials(game.title)}
                       </span>
-                      <div>
-                        <p className="text-sm font-bold text-white">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-white">
                           {game.title}
                         </p>
-                        <p className="text-xs text-[#a1a1aa]">
+                        <p className="truncate text-xs text-[#a1a1aa]">
                           {pub?.name ?? "—"} • {game.category}
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full bg-[#143d32] px-2.5 py-0.5 text-[11px] font-semibold text-[#34d399]">
+                    <span className="shrink-0 rounded-full bg-[#143d32] px-2.5 py-0.5 text-[11px] font-semibold text-[#34d399]">
                       {entry.status}
                     </span>
                   </button>
@@ -146,7 +146,7 @@ function LibraryContent() {
           {activeEntry && (
             <div className="flex flex-col gap-6">
               <section className="overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#262628]">
-                <div className="relative flex min-h-[250px] flex-col justify-between p-7">
+                <div className="relative flex min-h-[210px] flex-col justify-between p-5 sm:min-h-[250px] sm:p-7">
                   <GameBannerArt
                     theme={activeEntry.game.artworkTheme}
                     variant="detail"
@@ -162,19 +162,19 @@ function LibraryContent() {
                     </span>
                   </div>
 
-                  <div className="relative z-10 mt-14">
+                  <div className="relative z-10 mt-8 sm:mt-14">
                     <p className="text-xs font-bold tracking-wider text-[#5eead4] uppercase">
                       {activePublisher
                         ? `${activePublisher.name} • ${activePublisher.country}`
                         : ""}
                     </p>
-                    <h2 className="mt-1 text-4xl font-extrabold text-white">
+                    <h2 className="mt-1 break-words text-3xl font-extrabold text-white sm:text-4xl">
                       {activeEntry.game.title}
                     </h2>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3 border-t border-[#3a3a3d] p-5">
+                <div className="flex flex-wrap items-center gap-3 border-t border-[#3a3a3d] p-4 sm:p-5">
                   <button
                     type="button"
                     onClick={() =>
@@ -207,8 +207,8 @@ function LibraryContent() {
               </section>
 
               {/* About + Your Review */}
-              <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7">
-                <h3 className="text-2xl font-bold text-white">
+              <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7">
+                <h3 className="text-xl font-bold text-white sm:text-2xl">
                   About {activeEntry.game.title}
                 </h3>
                 <p className="mt-3 text-base leading-relaxed text-[#d4d4d8]">
@@ -229,8 +229,8 @@ function LibraryContent() {
               </section>
 
               {/* System Requirements */}
-              <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-7">
-                <h3 className="text-2xl font-bold text-white">
+              <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7">
+                <h3 className="text-xl font-bold text-white sm:text-2xl">
                   System Requirements
                 </h3>
                 <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">

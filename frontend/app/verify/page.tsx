@@ -64,29 +64,30 @@ export default function VerifyPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
       <header className="border-b border-[#343438] bg-[#202022]">
-        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between px-6 lg:px-8">
+        <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Link
             href="/account"
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#d4d4d8] transition-colors hover:text-white"
+            className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-[#d4d4d8] transition-colors hover:text-white sm:gap-2"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Account
+            <span className="hidden sm:inline">Back to Account</span>
+            <span className="sm:hidden">Back</span>
           </Link>
 
-          <Link href="/">
-            <SunibLogo className="h-10 w-auto" />
+          <Link href="/" className="shrink-0">
+            <SunibLogo className="h-8 w-auto sm:h-10" />
           </Link>
 
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d4d4d8]">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#d4d4d8]">
             <ShieldCheck className="h-3.5 w-3.5 text-[#34d399]" />
-            Account Security
+            <span className="hidden sm:inline">Account Security</span>
           </span>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
-        <div className="border-b border-[#343438] pb-6">
-          <h1 className="text-4xl font-bold tracking-tight text-white">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
+        <div className="border-b border-[#343438] pb-5 sm:pb-6">
+          <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
             Security &amp; Verification
           </h1>
           <p className="mt-1.5 text-sm text-[#a1a1aa]">
@@ -96,17 +97,17 @@ export default function VerifyPage() {
 
         <form
           onSubmit={handleVerify}
-          className="mx-auto mt-12 max-w-[640px] rounded-2xl border border-[#3a3a3d] bg-[#262628] p-8"
+          className="mx-auto mt-8 max-w-[640px] rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:mt-12 sm:p-8"
         >
-          <div className="flex items-center gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#2e3262] text-[#a5adff]">
+          <div className="flex items-center gap-3.5 sm:gap-4">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2e3262] text-[#a5adff] sm:h-12 sm:w-12">
               <MailCheck className="h-5 w-5" />
             </span>
-            <div>
-              <h2 className="text-2xl font-bold text-white">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-white sm:text-2xl">
                 Verify Your Email
               </h2>
-              <p className="text-sm text-[#a1a1aa]">
+              <p className="break-words text-sm text-[#a1a1aa]">
                 Enter the 6-digit code sent to{" "}
                 <span className="font-semibold text-white">{user.email}</span>
               </p>
@@ -117,7 +118,7 @@ export default function VerifyPage() {
             <p className="text-xs font-semibold text-[#d4d4d8]">
               6-Digit Verification Code
             </p>
-            <div className="mt-2.5 grid grid-cols-6 gap-3">
+            <div className="mt-2.5 grid grid-cols-6 gap-1.5 sm:gap-3">
               {digits.map((digit, index) => (
                 <input
                   key={index}
@@ -131,7 +132,7 @@ export default function VerifyPage() {
                   onChange={(e) => handleDigitChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
                   aria-label={`Verification digit ${index + 1}`}
-                  className="h-14 w-full rounded-xl border border-[#44444a] bg-[#202022] text-center text-2xl font-bold text-white outline-none focus:border-[#8b95f6]"
+                  className="h-12 w-full rounded-xl border border-[#44444a] bg-[#202022] text-center text-xl font-bold text-white outline-none focus:border-[#8b95f6] sm:h-14 sm:text-2xl"
                 />
               ))}
             </div>
@@ -149,7 +150,7 @@ export default function VerifyPage() {
             Verify &amp; Continue
           </button>
 
-          <div className="mt-6 flex items-center justify-between border-t border-[#3a3a3d] pt-5 text-sm">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#3a3a3d] pt-5 text-sm">
             <span className="text-[#a1a1aa]">
               Code expires in{" "}
               <span className="font-mono font-semibold text-[#e4e4e7]">
