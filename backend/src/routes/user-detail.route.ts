@@ -23,7 +23,7 @@ export class UserDetailRoutes {
   private initializeRoutes(): void {
     this.router.get(
       '/me',
-      this.authMiddleware.authenticate(),
+      this.authMiddleware.authenticate({ requireVerified: false }),
       AsyncHandler.wrap(this.userDetailController.getAccountDetails),
     );
 

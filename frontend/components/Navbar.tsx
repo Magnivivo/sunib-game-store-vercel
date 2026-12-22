@@ -129,12 +129,23 @@ export function Navbar() {
                       : "border-[#3f3f46] bg-[#28282b] hover:border-[#60606b]"
                   }`}
                 >
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2e3262] text-xs font-bold text-white">
+                  <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-[#2e3262] text-xs font-bold text-white">
                     {initials}
+                    {!user.isVerified && (
+                      <span
+                        title="2FA verification pending"
+                        className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border border-[#202022] bg-[#fbbf24]"
+                      />
+                    )}
                   </span>
                   <span className="hidden font-semibold text-[#f5f5f7] sm:inline">
                     @{user.username}
                   </span>
+                  {!user.isVerified && (
+                    <span className="hidden rounded-full border border-[#92400e] bg-[#3b2610] px-2 py-0.5 text-[10px] font-bold text-[#fbbf24] lg:inline">
+                      2FA
+                    </span>
+                  )}
                   <ChevronDown className="hidden h-3.5 w-3.5 text-[#a1a1aa] sm:inline" />
                 </button>
 

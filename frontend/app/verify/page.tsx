@@ -83,8 +83,8 @@ function VerifyPageContent() {
       if (token && token !== "offline-preview-token") {
         await backendApi.verifyEmail(user.email, code);
       }
-      verifyAccount();
-      router.push("/");
+      await verifyAccount();
+      router.replace("/");
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMessage(err.message);

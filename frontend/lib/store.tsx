@@ -24,6 +24,7 @@ import {
   parseBackendUserProfile,
   parseBackendWishlist,
   setAuthToken,
+  subscribeUnauthorized,
 } from "./api";
 import {
   SEED_GAMES,
@@ -188,7 +189,7 @@ interface StoreContextValue extends StoreState {
       "userId" | "email" | "memberSince" | "isVerified" | "role" | "computedAge"
     >
   ) => Promise<ActionResult<{ computedAge?: number }>>;
-  verifyAccount: () => void;
+  verifyAccount: () => Promise<void>;
   login: (
     identifier: string,
     password: string
@@ -229,20 +230,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<StoreState>(DEFAULT_STATE);
   const [isHydrated, setIsHydrated] = useState(false);
 
-  const hydrateAuthenticatedUserFromBackend = useCallback(async () => {
-    const [profileRes, libraryRes, wishlistRes, ordersRes] = await Promise.all([
-      backendApi.getProfile(),
+  const hydratePrivateCollectionsFromBackend = useCallback(async () => {
+    const [libraryRes, wishlistRes, ordersRes] = await Promise.all([
       backendApi.getLibrary(),
       backendApi.getWishlist(),
       backendApi.getOrderHistory(),
     ]);
 
     return {
-      user: parseBackendUserProfile(profileRes.data),
       library: parseBackendLibrary(libraryRes.data),
       wishlist: parseBackendWishlist(wishlistRes.data),
       orders: parseBackendOrders(ordersRes.data),
     };
+  }, []);
+
+  // Immediately clear in-memory session state on any mid-session 401 from backend
+  useEffect(() => {
+    return subscribeUnauthorized(() => {
+      clearBrowserAuthCookies();
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Ignore storage errors.
+      }
+      setState((prev) =>
+        prev.isAuthenticated
+          ? {
+              ...prev,
+              isAuthenticated: false,
+              user: EMPTY_USER,
+              library: [],
+              wishlist: [],
+              orders: [],
+            }
+          : prev
+      );
+    });
   }, []);
 
   useEffect(() => {
@@ -317,12 +340,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       if (token && backendConnected) {
         try {
-          const authData = await hydrateAuthenticatedUserFromBackend();
+          // Fetch /users/me first (allowed pre-2FA); only fetch private collections if session is verified
+          const profileRes = await backendApi.getProfile();
+          const parsedProfile = parseBackendUserProfile(profileRes.data);
           isAuthenticated = true;
-          nextUser = authData.user;
-          nextLibrary = authData.library;
-          nextWishlist = authData.wishlist;
-          nextOrders = authData.orders;
+          nextUser = parsedProfile;
+
+          if (parsedProfile.isVerified) {
+            try {
+              const privateData = await hydratePrivateCollectionsFromBackend();
+              nextLibrary = privateData.library;
+              nextWishlist = privateData.wishlist;
+              nextOrders = privateData.orders;
+            } catch {
+              // If session isn't 2FA-verified on BE yet, force user back to /verify
+              nextUser = { ...parsedProfile, isVerified: false };
+            }
+          }
         } catch {
           // Session was deleted on logout or expired -> purge token immediately
           clearAuthToken();
@@ -380,7 +414,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [hydrateAuthenticatedUserFromBackend]);
+  }, [hydratePrivateCollectionsFromBackend]);
 
   // Persist offline preview state only when authenticated without live BE
   useEffect(() => {
@@ -602,6 +636,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!state.isAuthenticated) {
         return { ok: false, error: "Please log in to manage your wishlist." };
       }
+      if (!state.user.isVerified) {
+        return { ok: false, error: "Please complete 2FA verification first." };
+      }
       if (ownedSet.has(gameId)) {
         return { ok: false, error: "This game is already in your library." };
       }
@@ -714,6 +751,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     ): Promise<ActionResult<OrderItem[]>> => {
       if (!state.isAuthenticated) {
         return { ok: false, error: "Please log in to complete checkout." };
+      }
+      if (!state.user.isVerified) {
+        return { ok: false, error: "Please complete 2FA verification first." };
       }
 
       const unownedIds = Array.from(new Set(gameIds.filter(Boolean))).filter(
@@ -872,6 +912,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const trimmed = comment.trim();
       if (!state.isAuthenticated) {
         return { ok: false, error: "Please log in to post a review." };
+      }
+      if (!state.user.isVerified) {
+        return { ok: false, error: "Please complete 2FA verification first." };
       }
       if (!ownedSet.has(gameId)) {
         return {
@@ -1096,8 +1139,31 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       return { ok: true };
     };
 
-    const verifyAccount = () => {
+    const verifyAccount = async (): Promise<void> => {
       if (!state.isAuthenticated) return;
+
+      if (state.backendConnected && getAuthToken()) {
+        try {
+          const [profileRes, privateData] = await Promise.all([
+            backendApi.getProfile(),
+            hydratePrivateCollectionsFromBackend(),
+          ]);
+          setState((prev) => ({
+            ...prev,
+            user: {
+              ...parseBackendUserProfile(profileRes.data, prev.user.role),
+              isVerified: true,
+            },
+            library: privateData.library,
+            wishlist: privateData.wishlist,
+            orders: privateData.orders,
+          }));
+          return;
+        } catch {
+          // Fallback to marking verified in local state.
+        }
+      }
+
       setState((prev) => ({
         ...prev,
         user: { ...prev.user, isVerified: true },
@@ -1112,20 +1178,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const res = await backendApi.login(identifier.trim(), password);
         setAuthToken(res.data.accessToken);
 
-        const authData = await hydrateAuthenticatedUserFromBackend();
+        // Fetch only /users/me pre-2FA; private collections load after 2FA verification completes
+        let nextUser: UserProfile = {
+          ...EMPTY_USER,
+          userId: res.data.user.userId,
+          username: res.data.user.username,
+          email: res.data.user.email,
+          isVerified: Boolean(res.data.user.isVerified),
+          role: res.data.user.role,
+        };
+        try {
+          const profileRes = await backendApi.getProfile();
+          nextUser = {
+            ...parseBackendUserProfile(profileRes.data, res.data.user.role),
+            isVerified: Boolean(res.data.user.isVerified),
+          };
+        } catch {
+          // Use summary fields from login response if profile lookup fails.
+        }
+
         const isVerified = Boolean(res.data.user.isVerified);
         setState((prev) => ({
           ...prev,
           isAuthenticated: true,
           backendConnected: true,
-          user: {
-            ...authData.user,
-            isVerified,
-            role: res.data.user.role,
-          },
-          library: authData.library,
-          wishlist: authData.wishlist,
-          orders: authData.orders,
+          user: nextUser,
+          library: [],
+          wishlist: [],
+          orders: [],
         }));
         return {
           ok: true,
@@ -1320,7 +1400,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setSearchQuery,
     loadGameDetail,
     loadPublisherDetail,
-    hydrateAuthenticatedUserFromBackend,
+    hydratePrivateCollectionsFromBackend,
   ]);
 
   return (

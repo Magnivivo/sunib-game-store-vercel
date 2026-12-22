@@ -256,6 +256,7 @@ export class AuthService {
   public async verifyEmail(
     userId: string,
     payload: VerifyEmailPayload,
+    sessionId?: string,
   ): Promise<VerifyEmailResponseData> {
     const user = await this.authRepository.findById(userId);
     if (!user || user.email.toLowerCase() !== payload.email.trim().toLowerCase()) {
@@ -272,6 +273,7 @@ export class AuthService {
       throw new BadRequestError('Verification code is invalid or has expired.');
     }
 
+    AuthMiddleware.markSessionVerified(sessionId);
     return { isVerified: true };
   }
 

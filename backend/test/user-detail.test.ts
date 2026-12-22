@@ -41,7 +41,7 @@ describe('Module 8: Account Details / User Profile (/api/users/me)', () => {
         country: 'Indonesia',
         gender: 'M',
         dateOfBirth: '2002-05-14',
-        isVerified: false,
+        isVerified: true,
         memberSince: '2026-10-01',
       });
       expect(typeof (res.json.data as { computedAge: number }).computedAge).toBe('number');

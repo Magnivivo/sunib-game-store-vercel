@@ -1541,7 +1541,7 @@ export class TestServerHelper {
     return { status: res.status, json };
   }
 
-  public async login(identifier: string, password: string): Promise<string> {
+  public async loginUnverified(identifier: string, password: string): Promise<string> {
     const res = await this.request('/api/auth/login', {
       method: 'POST',
       body: { identifier, password },
@@ -1550,6 +1550,36 @@ export class TestServerHelper {
       throw new Error(`Test login failed for ${identifier}: ${JSON.stringify(res.json)}`);
     }
     return (res.json.data as { accessToken: string }).accessToken;
+  }
+
+  public async login(identifier: string, password: string): Promise<string> {
+    const res = await this.request('/api/auth/login', {
+      method: 'POST',
+      body: { identifier, password },
+    });
+    if (res.status !== 200) {
+      throw new Error(`Test login failed for ${identifier}: ${JSON.stringify(res.json)}`);
+    }
+    const data = res.json.data as {
+      accessToken: string;
+      user: { email: string };
+    };
+    const latestOtp = [...this.db.verifications]
+      .filter((v) => v.email.toLowerCase() === data.user.email.toLowerCase() && !v.is_used)
+      .sort((a, b) => b.verification_id - a.verification_id)[0];
+
+    if (latestOtp) {
+      const verifyRes = await this.request('/api/auth/verify-email', {
+        method: 'POST',
+        token: data.accessToken,
+        body: { email: data.user.email, code: latestOtp.code },
+      });
+      if (verifyRes.status !== 200) {
+        throw new Error(`Test 2FA verify failed for ${identifier}: ${JSON.stringify(verifyRes.json)}`);
+      }
+    }
+
+    return data.accessToken;
   }
 
   public async loginAsUser(): Promise<string> {

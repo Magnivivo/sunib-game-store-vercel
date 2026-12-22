@@ -276,11 +276,29 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
   });
 
   describe('POST /api/auth/logout & Per-Session 2FA Deletion', () => {
-    it('verifies session, deletes session token & resets isVerified on logout, and forces fresh 2FA on re-login', async () => {
-      const token = await helper.loginAsUser();
+    it('blocks protected endpoints with 403 before 2FA, unlocks after verify-email, deletes session on logout, and forces fresh 2FA on re-login', async () => {
+      const token = await helper.loginUnverified('johndoe', 'password123');
+
+      // Before 2FA: protected routes must return 403 Forbidden
+      const blockedOrders = await helper.request('/api/orders/history', { token });
+      expect(blockedOrders.status).toBe(403);
+      expect(blockedOrders.json).toEqual({
+        success: false,
+        message: 'Email verification required for this session.',
+      });
+
+      const blockedLibrary = await helper.request('/api/library', { token });
+      expect(blockedLibrary.status).toBe(403);
+
+      // GET /api/users/me remains accessible pre-2FA so FE can hydrate /verify
+      const preVerifyMe = await helper.request('/api/users/me', { token });
+      expect(preVerifyMe.status).toBe(200);
+      expect((preVerifyMe.json.data as { isVerified: boolean }).isVerified).toBe(false);
 
       // Verify the login 2FA OTP
-      const loginOtp = helper.db.verifications.find((v) => v.email === 'johndoe@sunib.ac.id');
+      const loginOtp = helper.db.verifications.find(
+        (v) => v.email === 'johndoe@sunib.ac.id' && !v.is_used,
+      );
       expect(loginOtp).toBeDefined();
       const verifiedRes = await helper.request('/api/auth/verify-email', {
         method: 'POST',
@@ -288,6 +306,10 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
         body: { email: 'johndoe@sunib.ac.id', code: loginOtp!.code },
       });
       expect(verifiedRes.status).toBe(200);
+
+      // After 2FA: protected endpoints unlock immediately
+      const unlockedOrders = await helper.request('/api/orders/history', { token });
+      expect(unlockedOrders.status).toBe(200);
 
       const beforeLogout = await helper.request('/api/users/me', {
         method: 'GET',

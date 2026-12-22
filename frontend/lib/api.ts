@@ -24,6 +24,26 @@ export const API_BASE_URL =
 
 const AUTH_TOKEN_STORAGE_KEY = "sunib_auth_token";
 
+type UnauthorizedListener = () => void;
+const unauthorizedListeners = new Set<UnauthorizedListener>();
+
+export function subscribeUnauthorized(listener: UnauthorizedListener): () => void {
+  unauthorizedListeners.add(listener);
+  return () => {
+    unauthorizedListeners.delete(listener);
+  };
+}
+
+function notifyUnauthorized(): void {
+  for (const listener of unauthorizedListeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors.
+    }
+  }
+}
+
 export interface ApiEnvelope<T> {
   success: boolean;
   message?: string;
@@ -126,6 +146,7 @@ export async function apiRequest<T>(
   if (!response.ok) {
     if (response.status === 401 && token) {
       clearAuthToken();
+      notifyUnauthorized();
     }
     const errPayload = (parsedBody ?? {}) as ApiErrorPayload;
     const detailMessage =

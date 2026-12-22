@@ -106,6 +106,10 @@ function GameDetailContent() {
       router.push("/auth");
       return;
     }
+    if (!user.isVerified) {
+      router.push("/verify");
+      return;
+    }
     await toggleWishlist(game.gameId);
   };
 
@@ -360,7 +364,7 @@ function GameDetailContent() {
                 </div>
               </div>
 
-              {/* Write a Review — strictly gated to authenticated owners who haven't reviewed yet */}
+              {/* Write a Review — strictly gated to authenticated, 2FA-verified owners who haven't reviewed yet */}
               {!isAuthenticated ? (
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#3a3a3d] bg-[#202022] p-4 text-sm text-[#a1a1aa]">
                   <span className="inline-flex items-center gap-2">
@@ -372,6 +376,19 @@ function GameDetailContent() {
                     className="rounded-lg bg-[#ffd000] px-4 py-1.5 text-xs font-bold text-[#111113]"
                   >
                     Log In
+                  </Link>
+                </div>
+              ) : !user.isVerified ? (
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#92400e] bg-[#3b2610]/50 p-4 text-sm text-[#fde68a]">
+                  <span className="inline-flex items-center gap-2">
+                    <Lock className="h-4 w-4 text-[#fbbf24]" />
+                    Complete 2FA email verification for this session to post or manage reviews.
+                  </span>
+                  <Link
+                    href="/verify"
+                    className="rounded-lg bg-[#ffd000] px-4 py-1.5 text-xs font-bold text-[#111113]"
+                  >
+                    Verify Session
                   </Link>
                 </div>
               ) : !owned ? (

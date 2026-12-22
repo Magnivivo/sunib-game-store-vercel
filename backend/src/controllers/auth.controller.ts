@@ -62,7 +62,11 @@ export class AuthController {
       throw new UnauthorizedError('Authentication required.');
     }
     const payload = req.body as VerifyEmailPayload;
-    const data = await this.authService.verifyEmail(req.user.userId, payload);
+    const data = await this.authService.verifyEmail(
+      req.user.userId,
+      payload,
+      req.user.sessionId,
+    );
 
     res.status(200).json({
       success: true,
