@@ -5,6 +5,7 @@ import type {
   PublisherListItem,
 } from '../types/publisher.type.js';
 import { InternalServerError, NotFoundError } from '../utils/error-classes.util.js';
+import { resolveImageUrl } from '../utils/storage.util.js';
 
 export class PublisherService {
   private readonly publisherRepository: PublisherRepository;
@@ -32,8 +33,10 @@ export class PublisherService {
         code: row.code ?? this.deriveCode(row.name),
         name: row.name,
         country: row.country,
-        logoUrl: row.logo_url || '/assets/images/defaults/default-publisher-logo.png',
-        bannerUrl: row.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
+        logoUrl: resolveImageUrl(row.logo_url || '/assets/images/defaults/default-publisher-logo.png'),
+        bannerUrl: resolveImageUrl(
+          row.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
+        ),
         publishedTitlesCount: Number(row.published_titles_count),
       }));
     } catch {
@@ -62,7 +65,9 @@ export class PublisherService {
         isFree: Number(row.price) === 0,
         averageRating: Number(row.average_rating),
         reviewCount: Number(row.review_count),
-        thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+        thumbnailUrl: resolveImageUrl(
+          row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+        ),
       };
       if (userId) {
         item.isInLibrary = Boolean(row.is_in_library);
@@ -77,8 +82,12 @@ export class PublisherService {
       country: publisher.country,
       website: publisher.website,
       contactEmail: publisher.contact_email,
-      logoUrl: publisher.logo_url || '/assets/images/defaults/default-publisher-logo.png',
-      bannerUrl: publisher.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
+      logoUrl: resolveImageUrl(
+        publisher.logo_url || '/assets/images/defaults/default-publisher-logo.png',
+      ),
+      bannerUrl: resolveImageUrl(
+        publisher.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
+      ),
       isSdg8Partner: Boolean(publisher.is_sdg8_partner),
       publishedTitlesCount: games.length,
       games,

@@ -18,9 +18,22 @@ const envSchema = z.object({
     .transform((value) => value === 'true'),
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
-  SMTP_FROM: z.string().default('Sunib Game Store <no-reply@sunibgamestore.com>'),
+  SMTP_FROM: z.string().default('Sunib Game Store <sunibgamestore@gmail.com>'),
   BREVO_API_KEY: z.string().default(''),
+  AWS_ENDPOINT_URL_S3: z.string().default(''),
+  AWS_ACCESS_KEY_ID: z.string().default(''),
+  AWS_SECRET_ACCESS_KEY: z.string().default(''),
+  AWS_REGION: z.string().default(''),
+  S3_BUCKET_NAME: z.string().default(''),
 });
+
+const S3_ENV_KEYS = [
+  'AWS_ENDPOINT_URL_S3',
+  'AWS_ACCESS_KEY_ID',
+  'AWS_SECRET_ACCESS_KEY',
+  'AWS_REGION',
+  'S3_BUCKET_NAME',
+] as const;
 
 export type ParsedEnv = z.infer<typeof envSchema>;
 
@@ -37,6 +50,16 @@ export class EnvConfig {
       throw new Error(`Invalid environment configuration: ${details}`);
     }
     this.config = parsed.data;
+    this.warnIfS3Incomplete();
+  }
+
+  private warnIfS3Incomplete(): void {
+    const missing = S3_ENV_KEYS.filter((key) => !this.config[key].trim());
+    if (missing.length > 0 && this.config.NODE_ENV !== 'test') {
+      console.warn(
+        `[WARN] Neon Object Storage (S3) is not fully configured; missing env key(s): ${missing.join(', ')}. Image URLs will fall back to stored paths.`,
+      );
+    }
   }
 
   public static getInstance(): EnvConfig {
@@ -60,5 +83,19 @@ export class EnvConfig {
 
   public get isBrevoApiConfigured(): boolean {
     return Boolean(this.config.BREVO_API_KEY.trim());
+  }
+
+  public get isS3Configured(): boolean {
+    return Boolean(
+      this.config.AWS_ENDPOINT_URL_S3.trim() &&
+        this.config.AWS_ACCESS_KEY_ID.trim() &&
+        this.config.AWS_SECRET_ACCESS_KEY.trim() &&
+        this.config.AWS_REGION.trim() &&
+        this.config.S3_BUCKET_NAME.trim(),
+    );
+  }
+
+  public get isS3PublicUrlConfigured(): boolean {
+    return Boolean(this.config.AWS_ENDPOINT_URL_S3.trim() && this.config.S3_BUCKET_NAME.trim());
   }
 }

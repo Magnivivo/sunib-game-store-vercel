@@ -131,9 +131,16 @@ export default function StorefrontPage() {
                     ? `${featuredPublisher.name} • ${featuredPublisher.country}`
                     : "Featured Studio"}
                 </span>
-                <span className="rounded-full bg-[#2b2b2f]/90 px-4 py-1.5 text-sm font-bold text-white backdrop-blur-sm">
-                  {formatPrice(featuredGame.price)}
-                </span>
+                <div className="flex items-center gap-2">
+                  {(featuredGame.discountPercent ?? 0) > 0 && (
+                    <span className="rounded-full bg-[#ffd000] px-3 py-1.5 text-xs font-extrabold text-[#111113]">
+                      -{featuredGame.discountPercent}%
+                    </span>
+                  )}
+                  <span className="rounded-full bg-[#2b2b2f]/90 px-4 py-1.5 text-sm font-bold text-white backdrop-blur-sm">
+                    {formatPrice(featuredGame.price)}
+                  </span>
+                </div>
               </div>
 
               <div className="mt-8 flex flex-col items-start justify-between gap-5 sm:mt-14 sm:gap-6 md:flex-row md:items-end">
@@ -145,7 +152,7 @@ export default function StorefrontPage() {
                     {featuredGame.title}
                   </h2>
                   <p className="mt-3 text-sm leading-relaxed text-[#d4d4d8] sm:text-base">
-                    {featuredGame.shortDescription} — Step into a richly detailed historical world crafted by {featuredPublisher?.name ?? "the studio"} with direct creator support and instant library delivery.
+                    {featuredGame.description || featuredGame.shortDescription}
                   </p>
                 </div>
 
