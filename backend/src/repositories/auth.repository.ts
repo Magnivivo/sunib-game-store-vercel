@@ -254,4 +254,60 @@ export class AuthRepository {
       [userId],
     );
   }
+
+  public async createSession(
+    sessionId: string,
+    userId: string,
+    expiresAt: Date,
+    isVerified = false,
+  ): Promise<void> {
+    await this.db.query(
+      `
+        INSERT INTO user_session (session_id, user_id, is_verified, expires_at)
+        VALUES ($1, $2, $3, $4)
+      `,
+      [sessionId, userId, isVerified, expiresAt.toISOString()],
+    );
+  }
+
+  public async findActiveSession(
+    sessionId: string,
+  ): Promise<{ session_id: string; user_id: string; is_verified: boolean } | null> {
+    const result = await this.db.query<{
+      session_id: string;
+      user_id: string;
+      is_verified: boolean;
+    }>(
+      `
+        SELECT session_id, user_id, is_verified
+        FROM user_session
+        WHERE session_id = $1
+          AND expires_at > NOW()
+        LIMIT 1
+      `,
+      [sessionId],
+    );
+    return result.rows[0] ?? null;
+  }
+
+  public async markSessionVerified(sessionId: string): Promise<void> {
+    await this.db.query(
+      `
+        UPDATE user_session
+        SET is_verified = TRUE
+        WHERE session_id = $1
+      `,
+      [sessionId],
+    );
+  }
+
+  public async deleteSession(sessionId: string): Promise<void> {
+    await this.db.query(
+      `
+        DELETE FROM user_session
+        WHERE session_id = $1
+      `,
+      [sessionId],
+    );
+  }
 }

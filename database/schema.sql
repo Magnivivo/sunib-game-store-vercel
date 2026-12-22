@@ -666,3 +666,14 @@ CREATE TABLE IF NOT EXISTS email_verification (
 
 CREATE INDEX IF NOT EXISTS idx_email_verification_email_sent
   ON email_verification (email, last_sent_at DESC);
+
+CREATE TABLE IF NOT EXISTS user_session (
+  session_id  VARCHAR(64) PRIMARY KEY,
+  user_id     VARCHAR(50) NOT NULL REFERENCES user_table(user_id) ON UPDATE CASCADE ON DELETE CASCADE,
+  is_verified BOOLEAN     NOT NULL DEFAULT FALSE,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_session_user_id
+  ON user_session (user_id);

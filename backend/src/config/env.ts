@@ -19,6 +19,7 @@ const envSchema = z.object({
   SMTP_USER: z.string().default(''),
   SMTP_PASS: z.string().default(''),
   SMTP_FROM: z.string().default('Sunib Game Store <no-reply@sunibgamestore.com>'),
+  BREVO_API_KEY: z.string().default(''),
 });
 
 export type ParsedEnv = z.infer<typeof envSchema>;
@@ -55,5 +56,9 @@ export class EnvConfig {
 
   public get isSmtpConfigured(): boolean {
     return Boolean(this.config.SMTP_HOST && this.config.SMTP_USER && this.config.SMTP_PASS);
+  }
+
+  public get isBrevoApiConfigured(): boolean {
+    return Boolean(this.config.BREVO_API_KEY.trim());
   }
 }

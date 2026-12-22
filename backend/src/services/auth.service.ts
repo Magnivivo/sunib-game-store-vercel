@@ -5,7 +5,6 @@ import type { SignOptions } from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { EnvConfig } from '../config/env.js';
-import { AuthMiddleware } from '../middlewares/auth.middleware.js';
 import { RateLimiterMiddleware } from '../middlewares/rate-limiter.middleware.js';
 import { AuthRepository } from '../repositories/auth.repository.js';
 import type {
@@ -73,7 +72,7 @@ export class AuthService {
     return String(crypto.randomInt(100000, 1000000));
   }
 
-  private signAccessToken(payload: Omit<AuthTokenPayload, 'sessionId'>): string {
+  private async signAccessToken(payload: Omit<AuthTokenPayload, 'sessionId'>): Promise<string> {
     const env = this.envConfig.values;
     const sessionId = crypto.randomUUID();
     const options: SignOptions = {
@@ -85,13 +84,65 @@ export class AuthService {
       typeof decoded === 'object' && decoded !== null && typeof decoded.exp === 'number'
         ? decoded.exp * 1000
         : Date.now() + 7 * 24 * 60 * 60 * 1000;
-    AuthMiddleware.registerSession(sessionId, expMs);
+    await this.authRepository.createSession(sessionId, payload.userId, new Date(expMs), false);
     return token;
+  }
+
+  private parseSenderFromHeader(rawFrom: string): { name: string; email: string } {
+    const match = /^(.*?)<([^>]+)>$/.exec(rawFrom.trim());
+    if (match) {
+      const rawName = (match[1] ?? '').trim().replace(/^"|"$/g, '');
+      const rawEmail = (match[2] ?? '').trim();
+      return {
+        name: rawName || 'Sunib Game Store',
+        email: rawEmail || 'no-reply@sunibgamestore.com',
+      };
+    }
+    return {
+      name: 'Sunib Game Store',
+      email: rawFrom.trim() || 'no-reply@sunibgamestore.com',
+    };
+  }
+
+  private async dispatchViaBrevoHttpsApi(
+    email: string,
+    subject: string,
+    html: string,
+    text: string,
+  ): Promise<void> {
+    const env = this.envConfig.values;
+    const sender = this.parseSenderFromHeader(env.SMTP_FROM);
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': env.BREVO_API_KEY.trim(),
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`Brevo HTTPS API error (${response.status}): ${errText}`);
+    }
   }
 
   private async dispatchVerificationEmail(email: string, otpCode: string): Promise<void> {
     const env = this.envConfig.values;
     const template = EmailTemplateUtil.buildVerificationEmail(otpCode);
+
+    // Prefer Brevo HTTPS REST API over port 443 when BREVO_API_KEY is configured (ideal for Edge/Wasmer)
+    if (this.envConfig.isBrevoApiConfigured) {
+      await this.dispatchViaBrevoHttpsApi(email, template.subject, template.html, template.text);
+      return;
+    }
 
     const mailInfo = await this.transporter.sendMail({
       from: env.SMTP_FROM,
@@ -174,7 +225,7 @@ export class AuthService {
 
     RateLimiterMiddleware.recordEmailVerificationSent(createdUser.email);
 
-    const accessToken = this.signAccessToken({
+    const accessToken = await this.signAccessToken({
       userId: createdUser.user_id,
       username: createdUser.username,
       email: createdUser.email,
@@ -225,7 +276,7 @@ export class AuthService {
 
     RateLimiterMiddleware.recordEmailVerificationSent(user.email);
 
-    const accessToken = this.signAccessToken({
+    const accessToken = await this.signAccessToken({
       userId: user.user_id,
       username: user.username,
       email: user.email,
@@ -248,8 +299,10 @@ export class AuthService {
   }
 
   public async logout(userId: string, sessionId?: string): Promise<void> {
-    // Delete the active session token and reset per-session 2FA status
-    AuthMiddleware.deleteSession(sessionId);
+    // Delete the active session from Neon DB and reset per-session 2FA status
+    if (sessionId) {
+      await this.authRepository.deleteSession(sessionId);
+    }
     await this.authRepository.resetVerificationStatus(userId);
   }
 
@@ -273,7 +326,9 @@ export class AuthService {
       throw new BadRequestError('Verification code is invalid or has expired.');
     }
 
-    AuthMiddleware.markSessionVerified(sessionId);
+    if (sessionId) {
+      await this.authRepository.markSessionVerified(sessionId);
+    }
     return { isVerified: true };
   }
 

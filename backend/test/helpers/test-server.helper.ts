@@ -105,6 +105,13 @@ export interface MockGameImage {
   is_thumbnail: boolean;
 }
 
+export interface MockSession {
+  session_id: string;
+  user_id: string;
+  is_verified: boolean;
+  expires_at: Date;
+}
+
 export interface MockLibraryEntry {
   library_id: string;
   user_id: string;
@@ -120,6 +127,7 @@ export interface HttpResponse {
 export class InMemoryDatabaseMock {
   public readonly users: MockUser[] = [];
   public readonly verifications: MockVerification[] = [];
+  public readonly sessions: MockSession[] = [];
   public readonly publishers: MockPublisher[] = [];
   public readonly categories: MockCategory[] = [];
   public readonly gameCategories: Array<{ game_id: string; category_id: string }> = [];
@@ -151,6 +159,7 @@ export class InMemoryDatabaseMock {
 
     this.users.length = 0;
     this.verifications.length = 0;
+    this.sessions.length = 0;
     this.publishers.length = 0;
     this.categories.length = 0;
     this.gameCategories.length = 0;
@@ -600,6 +609,45 @@ export class InMemoryDatabaseMock {
       const [userId] = params as [string];
       const user = this.users.find((u) => u.user_id === userId);
       if (user) user.is_verified = false;
+      return this.wrap([] as T[]);
+    }
+
+    if (sql.startsWith('INSERT INTO user_session')) {
+      const [session_id, user_id, is_verified, expiresAtIso] = params as [
+        string,
+        string,
+        boolean,
+        string,
+      ];
+      this.sessions.push({
+        session_id,
+        user_id,
+        is_verified: Boolean(is_verified),
+        expires_at: new Date(expiresAtIso),
+      });
+      return this.wrap([] as T[]);
+    }
+
+    if (sql.startsWith('SELECT session_id, user_id, is_verified FROM user_session')) {
+      const [sessionId] = params as [string];
+      const now = Date.now();
+      const found = this.sessions.find(
+        (s) => s.session_id === sessionId && s.expires_at.getTime() > now,
+      );
+      return this.wrap((found ? [found] : []) as unknown as T[]);
+    }
+
+    if (sql.startsWith('UPDATE user_session SET is_verified = TRUE')) {
+      const [sessionId] = params as [string];
+      const found = this.sessions.find((s) => s.session_id === sessionId);
+      if (found) found.is_verified = true;
+      return this.wrap([] as T[]);
+    }
+
+    if (sql.startsWith('DELETE FROM user_session')) {
+      const [sessionId] = params as [string];
+      const idx = this.sessions.findIndex((s) => s.session_id === sessionId);
+      if (idx !== -1) this.sessions.splice(idx, 1);
       return this.wrap([] as T[]);
     }
 
