@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowRight,
   Check,
@@ -14,22 +14,24 @@ import {
   MemoryStick,
   Monitor,
   Pencil,
-  Play,
   SlidersHorizontal,
   Trash2,
 } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Footer } from "@/components/Footer";
 import { GameBannerArt } from "@/components/GameBannerArt";
 import { Navbar } from "@/components/Navbar";
+import { GameDetailSkeleton } from "@/components/PageSkeleton";
 import { StarRating } from "@/components/StarRating";
 import { formatPrice, getInitials } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
 function GameDetailContent() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const gameId = params?.id ?? "";
   const {
+    isHydrated,
     isAuthenticated,
     user,
     getGame,
@@ -38,11 +40,33 @@ function GameDetailContent() {
     getGameRating,
     isOwned,
     isWishlisted,
+    loadGameDetail,
     toggleWishlist,
     postReview,
     editReview,
     deleteReview,
   } = useStore();
+
+  useEffect(() => {
+    if (isHydrated && gameId) {
+      void loadGameDetail(gameId);
+    }
+  }, [isHydrated, gameId, loadGameDetail]);
+
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [reviewNotice, setReviewNotice] = useState("");
+  const [reviewError, setReviewError] = useState("");
+  const [isReviewBusy, setIsReviewBusy] = useState(false);
+
+  // Inline edit state for user's own review
+  const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
+  const [editRating, setEditRating] = useState(5);
+  const [editComment, setEditComment] = useState("");
+
+  if (!isHydrated) {
+    return <GameDetailSkeleton />;
+  }
 
   const game = getGame(gameId);
   const publisher = game ? getPublisher(game.publisherId) : undefined;
@@ -50,22 +74,12 @@ function GameDetailContent() {
   const { average, count } = game
     ? getGameRating(game.gameId)
     : { average: 0, count: 0 };
-  const owned = game && isAuthenticated ? isOwned(game.gameId) : false;
-  const wishlisted =
-    game && isAuthenticated ? isWishlisted(game.gameId) : false;
+  const owned = game ? isOwned(game.gameId) : false;
+  const wishlisted = game ? isWishlisted(game.gameId) : false;
   const myReview =
     isAuthenticated && owned
       ? reviews.find((r) => r.username === user.username)
       : undefined;
-
-  const [rating, setRating] = useState(5);
-  const [comment, setComment] = useState("");
-  const [reviewNotice, setReviewNotice] = useState("");
-
-  // Inline edit state for user's own review
-  const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
-  const [editRating, setEditRating] = useState(5);
-  const [editComment, setEditComment] = useState("");
 
   if (!game) {
     return (
@@ -85,21 +99,35 @@ function GameDetailContent() {
     );
   }
 
-  const handlePostReview = (e: React.FormEvent) => {
+  const handleToggleWishlist = async () => {
+    if (!isAuthenticated) {
+      router.push("/auth");
+      return;
+    }
+    await toggleWishlist(game.gameId);
+  };
+
+  const handlePostReview = async (e: React.FormEvent) => {
     e.preventDefault();
+    setReviewError("");
+    setReviewNotice("");
     if (!owned) {
-      setReviewNotice("You must own this game in your library to post a review.");
+      setReviewError("You must own this game in your library to post a review.");
       return;
     }
     if (!comment.trim()) {
-      setReviewNotice("Please write a short review before submitting.");
+      setReviewError("Please write a short review before submitting.");
       return;
     }
-    const created = postReview(game.gameId, rating, comment);
-    if (created) {
-      setComment("");
-      setReviewNotice("Your review has been posted.");
+    setIsReviewBusy(true);
+    const res = await postReview(game.gameId, rating, comment);
+    setIsReviewBusy(false);
+    if (!res.ok) {
+      setReviewError(res.error ?? "Failed to post review.");
+      return;
     }
+    setComment("");
+    setReviewNotice("Your review has been posted.");
   };
 
   const handleStartEdit = (revId: string, curRating: number, curComment: string) => {
@@ -107,24 +135,33 @@ function GameDetailContent() {
     setEditRating(curRating);
     setEditComment(curComment);
     setReviewNotice("");
+    setReviewError("");
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingReviewId || !editComment.trim()) return;
-    const updated = editReview(game.gameId, editingReviewId, editRating, editComment);
-    if (updated) {
-      setEditingReviewId(null);
-      setReviewNotice("Your review has been updated.");
+    setIsReviewBusy(true);
+    const res = await editReview(game.gameId, editingReviewId, editRating, editComment);
+    setIsReviewBusy(false);
+    if (!res.ok) {
+      setReviewError(res.error ?? "Failed to update review.");
+      return;
     }
+    setEditingReviewId(null);
+    setReviewNotice("Your review has been updated.");
   };
 
-  const handleDeleteOwnReview = (revId: string) => {
-    const deleted = deleteReview(game.gameId, revId);
-    if (deleted) {
-      setEditingReviewId(null);
-      setReviewNotice("Your review has been deleted.");
+  const handleDeleteOwnReview = async (revId: string) => {
+    setIsReviewBusy(true);
+    const res = await deleteReview(game.gameId, revId);
+    setIsReviewBusy(false);
+    if (!res.ok) {
+      setReviewError(res.error ?? "Failed to delete review.");
+      return;
     }
+    setEditingReviewId(null);
+    setReviewNotice("Your review has been deleted.");
   };
 
   return (
@@ -325,32 +362,45 @@ function GameDetailContent() {
                     htmlFor="review-text"
                     className="mt-4 block text-xs font-medium text-[#a1a1aa]"
                   >
-                    Your review
+                    Your review <span className="text-[#f87171]">*</span>
                   </label>
                   <textarea
                     id="review-text"
                     rows={3}
+                    required
                     value={comment}
                     onChange={(e) => {
                       setComment(e.target.value);
                       if (reviewNotice) setReviewNotice("");
+                      if (reviewError) setReviewError("");
                     }}
                     placeholder="Share your thoughts on gameplay, performance, and story..."
                     className="mt-1.5 w-full rounded-xl border border-[#44444a] bg-[#28282b] p-3.5 text-base text-[#f5f5f7] placeholder-[#8b8b94] outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
 
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs text-[#34d399]">{reviewNotice}</p>
+                    <div>
+                      {reviewError && (
+                        <p className="text-xs text-[#f87171]">{reviewError}</p>
+                      )}
+                      {reviewNotice && (
+                        <p className="text-xs text-[#34d399]">{reviewNotice}</p>
+                      )}
+                    </div>
                     <button
                       type="submit"
-                      className="cursor-pointer rounded-xl bg-[#9aa3ff] px-5 py-2.5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#b0b8ff]"
+                      disabled={isReviewBusy}
+                      className="cursor-pointer rounded-xl bg-[#9aa3ff] px-5 py-2.5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#b0b8ff] disabled:opacity-60"
                     >
-                      Post Review
+                      {isReviewBusy ? "Posting..." : "Post Review"}
                     </button>
                   </div>
                 </form>
               ) : null}
 
+              {reviewError && myReview && (
+                <p className="mt-4 text-xs text-[#f87171]">{reviewError}</p>
+              )}
               {reviewNotice && myReview && (
                 <p className="mt-4 text-xs text-[#34d399]">{reviewNotice}</p>
               )}
@@ -396,6 +446,7 @@ function GameDetailContent() {
                             <div className="ml-2 flex items-center gap-1">
                               <button
                                 type="button"
+                                disabled={isReviewBusy}
                                 onClick={() =>
                                   handleStartEdit(
                                     rev.reviewId,
@@ -410,6 +461,7 @@ function GameDetailContent() {
                               </button>
                               <button
                                 type="button"
+                                disabled={isReviewBusy}
                                 onClick={() =>
                                   handleDeleteOwnReview(rev.reviewId)
                                 }
@@ -433,6 +485,7 @@ function GameDetailContent() {
                           />
                           <textarea
                             rows={3}
+                            required
                             value={editComment}
                             onChange={(e) => setEditComment(e.target.value)}
                             className="w-full rounded-xl border border-[#44444a] bg-[#28282b] p-3 text-sm text-[#f5f5f7] outline-none focus:border-[#8b95f6]"
@@ -447,7 +500,8 @@ function GameDetailContent() {
                             </button>
                             <button
                               type="submit"
-                              className="cursor-pointer rounded-lg bg-[#9aa3ff] px-4 py-1.5 text-xs font-bold text-[#111113] hover:bg-[#b0b8ff]"
+                              disabled={isReviewBusy}
+                              className="cursor-pointer rounded-lg bg-[#9aa3ff] px-4 py-1.5 text-xs font-bold text-[#111113] hover:bg-[#b0b8ff] disabled:opacity-60"
                             >
                               Save Changes
                             </button>
@@ -478,16 +532,18 @@ function GameDetailContent() {
 
               <div className="mt-5 flex flex-col gap-3">
                 {owned ? (
-                  <Link
-                    href={`/library?game=${game.gameId}`}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#10b981] px-5 text-sm font-bold text-[#052e20] transition-colors hover:bg-[#34d399]"
+                  <button
+                    type="button"
+                    disabled
+                    aria-disabled="true"
+                    className="inline-flex h-12 cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#3f3f46] bg-[#2e2e33] px-5 text-sm font-bold text-[#8b8b94] opacity-75"
                   >
-                    <Play className="h-4 w-4 fill-current" />
-                    In Library — Open
-                  </Link>
+                    <CheckCircle2 className="h-4 w-4 text-[#6b7280]" />
+                    In Library
+                  </button>
                 ) : (
                   <Link
-                    href={`/checkout/${game.gameId}`}
+                    href={isAuthenticated ? `/checkout/${game.gameId}` : "/auth"}
                     className="inline-flex h-12 items-center justify-center rounded-xl bg-[#ffd000] px-5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
                   >
                     {game.price === 0
@@ -499,7 +555,7 @@ function GameDetailContent() {
                 {!owned && (
                   <button
                     type="button"
-                    onClick={() => toggleWishlist(game.gameId)}
+                    onClick={handleToggleWishlist}
                     className={`inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border px-5 text-sm font-semibold transition-colors ${
                       wishlisted
                         ? "border-[#6366f1] bg-[#26294a] text-[#a5adff]"
@@ -521,14 +577,22 @@ function GameDetailContent() {
               </div>
 
               <p className="mt-4 text-xs leading-relaxed text-[#a1a1aa]">
-                Direct single-game checkout. Instant digital license delivery to
-                your library.
+                Direct checkout with instant digital license delivery to your
+                library.
               </p>
 
               {owned && (
-                <div className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-[#34d399]">
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Owned on @{user.username}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#34d399]">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Owned on @{user.username}
+                  </span>
+                  <Link
+                    href={`/library?game=${game.gameId}`}
+                    className="font-semibold text-[#a5adff] hover:text-white"
+                  >
+                    Open in Library →
+                  </Link>
                 </div>
               )}
             </div>
@@ -569,7 +633,7 @@ function GameDetailContent() {
 
 export default function GameDetailPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#1e1e20]" />}>
+    <Suspense fallback={<GameDetailSkeleton />}>
       <GameDetailContent />
     </Suspense>
   );

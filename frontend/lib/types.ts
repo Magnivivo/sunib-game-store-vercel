@@ -81,6 +81,8 @@ export interface Game {
   price: number; // IDR numeric; 0 = Free
   discountPercent?: number;
   releaseDate?: string;
+  averageRating?: number;
+  reviewCount?: number;
   artworkTheme: "teal" | "crimson" | "indigo";
   systemRequirements: SystemRequirements;
   featured?: boolean;

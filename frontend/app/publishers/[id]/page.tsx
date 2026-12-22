@@ -3,17 +3,28 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Copy, Globe, Mail } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Footer } from "@/components/Footer";
 import { GameCard } from "@/components/GameCard";
 import { Navbar } from "@/components/Navbar";
+import { PublisherSkeleton } from "@/components/PageSkeleton";
 import { useStore } from "@/lib/store";
 
 function PublisherProfileContent() {
   const params = useParams<{ id: string }>();
   const publisherId = params?.id ?? "";
-  const { getPublisher, games } = useStore();
+  const { isHydrated, getPublisher, games, loadPublisherDetail } = useStore();
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (isHydrated && publisherId) {
+      void loadPublisherDetail(publisherId);
+    }
+  }, [isHydrated, publisherId, loadPublisherDetail]);
+
+  if (!isHydrated) {
+    return <PublisherSkeleton />;
+  }
 
   const publisher = getPublisher(publisherId);
   const publishedGames = games.filter((g) => g.publisherId === publisherId);
@@ -37,6 +48,7 @@ function PublisherProfileContent() {
   }
 
   const handleCopyEmail = async () => {
+    if (!publisher.contactEmail) return;
     try {
       await navigator.clipboard.writeText(publisher.contactEmail);
       setCopied(true);
@@ -52,7 +64,10 @@ function PublisherProfileContent() {
 
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {/* Breadcrumb */}
-        <nav className="flex flex-wrap items-center gap-2 text-sm text-[#a1a1aa]" aria-label="Breadcrumb">
+        <nav
+          className="flex flex-wrap items-center gap-2 text-sm text-[#a1a1aa]"
+          aria-label="Breadcrumb"
+        >
           <Link href="/" className="hover:text-white">
             Store
           </Link>
@@ -90,27 +105,31 @@ function PublisherProfileContent() {
           </div>
 
           <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
-            <a
-              href={`https://${publisher.website}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex max-w-full items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
-            >
-              <Globe className="h-4 w-4 shrink-0 text-[#8b95f6]" />
-              {publisher.website}
-            </a>
-            <button
-              type="button"
-              onClick={handleCopyEmail}
-              className="inline-flex max-w-full cursor-pointer items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
-            >
-              {copied ? (
-                <Mail className="h-4 w-4 shrink-0 text-[#34d399]" />
-              ) : (
-                <Copy className="h-4 w-4 shrink-0 text-[#a1a1aa]" />
-              )}
-              {copied ? "Copied!" : publisher.contactEmail}
-            </button>
+            {publisher.website && (
+              <a
+                href={publisher.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex max-w-full items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
+              >
+                <Globe className="h-4 w-4 shrink-0 text-[#8b95f6]" />
+                {publisher.website}
+              </a>
+            )}
+            {publisher.contactEmail && (
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="inline-flex max-w-full cursor-pointer items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
+              >
+                {copied ? (
+                  <Mail className="h-4 w-4 shrink-0 text-[#34d399]" />
+                ) : (
+                  <Copy className="h-4 w-4 shrink-0 text-[#a1a1aa]" />
+                )}
+                {copied ? "Copied!" : publisher.contactEmail}
+              </button>
+            )}
           </div>
         </section>
 
@@ -135,7 +154,7 @@ function PublisherProfileContent() {
 
 export default function PublisherProfilePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#1e1e20]" />}>
+    <Suspense fallback={<PublisherSkeleton />}>
       <PublisherProfileContent />
     </Suspense>
   );

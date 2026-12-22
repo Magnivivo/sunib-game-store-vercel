@@ -9,9 +9,11 @@ import {
   Search,
 } from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
+import { AuthGuard } from "@/components/AuthGuard";
 import { Footer } from "@/components/Footer";
 import { GameBannerArt } from "@/components/GameBannerArt";
 import { Navbar } from "@/components/Navbar";
+import { LibrarySkeleton } from "@/components/PageSkeleton";
 import { StarRating } from "@/components/StarRating";
 import { getInitials } from "@/lib/format";
 import { useStore } from "@/lib/store";
@@ -276,12 +278,14 @@ function LibraryContent() {
 
 export default function LibraryPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#1e1e20]">
-      <Navbar />
-      <Suspense fallback={<div className="flex-1" />}>
-        <LibraryContent />
-      </Suspense>
-      <Footer />
-    </div>
+    <AuthGuard fallback={<LibrarySkeleton />}>
+      <div className="flex min-h-screen flex-col bg-[#1e1e20]">
+        <Navbar />
+        <Suspense fallback={<LibrarySkeleton />}>
+          <LibraryContent />
+        </Suspense>
+        <Footer />
+      </div>
+    </AuthGuard>
   );
 }

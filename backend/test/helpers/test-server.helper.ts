@@ -1314,9 +1314,14 @@ export class TestServerHelper {
 
   public async request(
     path: string,
-    options: { method?: string; token?: string; body?: unknown } = {},
+    options: {
+      method?: string;
+      token?: string;
+      body?: unknown;
+      headers?: Record<string, string>;
+    } = {},
   ): Promise<HttpResponse> {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...(options.headers ?? {}) };
     if (options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }

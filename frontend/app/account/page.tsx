@@ -2,13 +2,23 @@
 
 import Link from "next/link";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { AuthGuard } from "@/components/AuthGuard";
 import { Footer } from "@/components/Footer";
 import { Navbar } from "@/components/Navbar";
-import { computeAge, formatRupiah, getInitials } from "@/lib/format";
+import { AccountSkeleton } from "@/components/PageSkeleton";
+import { formatComputedAge, formatRupiah, getInitials } from "@/lib/format";
 import { useStore } from "@/lib/store";
 
-export default function AccountPage() {
+function RequiredMark() {
+  return (
+    <span className="ml-0.5 text-[#f87171]" aria-hidden="true">
+      *
+    </span>
+  );
+}
+
+function AccountPageContent() {
   const { user, orders, updateProfile } = useStore();
   const [activeTab, setActiveTab] = useState<"details" | "orders">("details");
 
@@ -20,20 +30,49 @@ export default function AccountPage() {
   const [country, setCountry] = useState(user.country);
   const [gender, setGender] = useState<"M" | "F">(user.gender);
   const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth);
+  const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState("");
+  const [errorNotice, setErrorNotice] = useState("");
 
-  const handleSave = (e: React.FormEvent) => {
+  useEffect(() => {
+    setUsername(user.username);
+    setFirstName(user.firstName);
+    setLastName(user.lastName);
+    setSurname(user.surname);
+    setPhone(user.phone);
+    setCountry(user.country);
+    setGender(user.gender);
+    setDateOfBirth(user.dateOfBirth);
+  }, [user]);
+
+  const displayedAge = formatComputedAge(
+    dateOfBirth === user.dateOfBirth ? user.computedAge : undefined,
+    dateOfBirth
+  );
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateProfile({
-      username: username.replace(/^@/, ""),
-      firstName,
-      lastName,
-      surname,
-      phone,
-      country,
+    setSavedNotice("");
+    setErrorNotice("");
+    setIsSaving(true);
+
+    const res = await updateProfile({
+      username: username.trim().replace(/^@/, ""),
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      surname: surname.trim(),
+      phone: phone.trim(),
+      country: country.trim(),
       gender,
       dateOfBirth,
     });
+
+    setIsSaving(false);
+    if (!res.ok) {
+      setErrorNotice(res.error ?? "Failed to save profile changes.");
+      return;
+    }
+
     setSavedNotice("Changes saved.");
     setTimeout(() => setSavedNotice(""), 2500);
   };
@@ -116,6 +155,10 @@ export default function AccountPage() {
             onSubmit={handleSave}
             className="mt-7 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7"
           >
+            <p className="mb-5 text-xs text-[#a1a1aa]">
+              Fields marked with <span className="text-[#f87171]">*</span> are required.
+            </p>
+
             {/* Identity */}
             <div>
               <h2 className="border-b border-[#3a3a3d] pb-3 text-lg font-bold text-white">
@@ -128,10 +171,16 @@ export default function AccountPage() {
                     className="block text-xs font-semibold text-[#d4d4d8]"
                   >
                     Username
+                    <RequiredMark />
                   </label>
                   <input
                     id="acc-username"
                     type="text"
+                    required
+                    minLength={3}
+                    maxLength={50}
+                    pattern="^[a-zA-Z0-9_.-]+$"
+                    title="3–50 characters: letters, numbers, underscores, dots, or hyphens"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
@@ -143,10 +192,13 @@ export default function AccountPage() {
                     className="block text-xs font-semibold text-[#d4d4d8]"
                   >
                     First Name
+                    <RequiredMark />
                   </label>
                   <input
                     id="acc-first"
                     type="text"
+                    required
+                    maxLength={100}
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
@@ -158,10 +210,13 @@ export default function AccountPage() {
                     className="block text-xs font-semibold text-[#d4d4d8]"
                   >
                     Last Name
+                    <RequiredMark />
                   </label>
                   <input
                     id="acc-last"
                     type="text"
+                    required
+                    maxLength={100}
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
@@ -173,10 +228,13 @@ export default function AccountPage() {
                     className="block text-xs font-semibold text-[#d4d4d8]"
                   >
                     Surname
+                    <RequiredMark />
                   </label>
                   <input
                     id="acc-surname"
                     type="text"
+                    required
+                    maxLength={100}
                     value={surname}
                     onChange={(e) => setSurname(e.target.value)}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
@@ -212,10 +270,14 @@ export default function AccountPage() {
                     className="block text-xs font-semibold text-[#d4d4d8]"
                   >
                     Phone
+                    <RequiredMark />
                   </label>
                   <input
                     id="acc-phone"
                     type="tel"
+                    required
+                    minLength={6}
+                    maxLength={30}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
@@ -227,10 +289,14 @@ export default function AccountPage() {
                     className="block text-xs font-semibold text-[#d4d4d8]"
                   >
                     Country
+                    <RequiredMark />
                   </label>
                   <input
                     id="acc-country"
                     type="text"
+                    required
+                    minLength={2}
+                    maxLength={50}
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
@@ -248,6 +314,7 @@ export default function AccountPage() {
                 <div>
                   <span className="block text-xs font-semibold text-[#d4d4d8]">
                     Gender
+                    <RequiredMark />
                   </span>
                   <div className="mt-1.5 grid h-11 grid-cols-2 overflow-hidden rounded-xl border border-[#44444a] bg-[#202022]">
                     <button
@@ -280,10 +347,12 @@ export default function AccountPage() {
                     className="block text-xs font-semibold text-[#d4d4d8]"
                   >
                     Date of Birth
+                    <RequiredMark />
                   </label>
                   <input
                     id="acc-dob"
                     type="date"
+                    required
                     value={dateOfBirth}
                     onChange={(e) => setDateOfBirth(e.target.value)}
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
@@ -294,13 +363,13 @@ export default function AccountPage() {
                     htmlFor="acc-age"
                     className="block text-xs font-semibold text-[#d4d4d8]"
                   >
-                    Computed Age
+                    Computed Age (Server)
                   </label>
                   <input
                     id="acc-age"
                     type="text"
                     readOnly
-                    value={computeAge(dateOfBirth)}
+                    value={displayedAge}
                     className="mt-1.5 h-11 w-full cursor-not-allowed rounded-xl border border-[#3a3a3d] bg-[#36363c] px-4 text-base text-[#c4c4cc] outline-none sm:text-sm"
                   />
                 </div>
@@ -308,14 +377,24 @@ export default function AccountPage() {
             </div>
 
             <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#3a3a3d] pt-6">
-              <span className="text-sm font-medium text-[#34d399]">
-                {savedNotice}
-              </span>
+              <div>
+                {errorNotice && (
+                  <span className="text-sm font-medium text-[#f87171]">
+                    {errorNotice}
+                  </span>
+                )}
+                {savedNotice && (
+                  <span className="text-sm font-medium text-[#34d399]">
+                    {savedNotice}
+                  </span>
+                )}
+              </div>
               <button
                 type="submit"
-                className="cursor-pointer rounded-xl bg-[#ffd000] px-7 py-3 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+                disabled={isSaving}
+                className="cursor-pointer rounded-xl bg-[#ffd000] px-7 py-3 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Save Changes
+                {isSaving ? "Saving..." : "Save Changes"}
               </button>
             </div>
           </form>
@@ -386,5 +465,13 @@ export default function AccountPage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function AccountPage() {
+  return (
+    <AuthGuard fallback={<AccountSkeleton />}>
+      <AccountPageContent />
+    </AuthGuard>
   );
 }

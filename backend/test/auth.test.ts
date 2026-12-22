@@ -26,14 +26,25 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
       country: 'Indonesia',
       gender: 'M',
       dateOfBirth: '2003-03-10',
-      password: 'password123',
-      confirmPassword: 'password123',
+      password: 'Password123!',
+      confirmPassword: 'Password123!',
     };
+
+    it('returns 400 Bad Request when password does not meet complexity requirements', async () => {
+      const res = await helper.request('/api/auth/register', {
+        method: 'POST',
+        body: { ...validPayload, password: 'password123', confirmPassword: 'password123' },
+      });
+      expect(res.status).toBe(400);
+      expect(res.json.success).toBe(false);
+      expect(res.json.message).toBe('Validation failed');
+      expect(Array.isArray(res.json.errors)).toBe(true);
+    });
 
     it('returns 400 Bad Request when passwords do not match', async () => {
       const res = await helper.request('/api/auth/register', {
         method: 'POST',
-        body: { ...validPayload, confirmPassword: 'wrongpassword' },
+        body: { ...validPayload, confirmPassword: 'WrongPassword1!' },
       });
       expect(res.status).toBe(400);
       expect(res.json).toMatchObject({
@@ -143,8 +154,8 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
           country: 'Indonesia',
           gender: 'F',
           dateOfBirth: '2002-01-10',
-          password: 'password123',
-          confirmPassword: 'password123',
+          password: 'Password123!',
+          confirmPassword: 'Password123!',
         },
       });
       const token = (reg.json.data as { accessToken: string }).accessToken;
@@ -234,6 +245,44 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
       expect(second.status).toBe(429);
       expect(second.json.success).toBe(false);
       expect(typeof second.json.retryAfterSeconds).toBe('number');
+    });
+  });
+
+  describe('POST /api/auth/logout & Session Revocation', () => {
+    it('revokes Bearer token on logout and rejects subsequent protected access even with cookies', async () => {
+      const token = await helper.loginAsUser();
+
+      const beforeLogout = await helper.request('/api/users/me', {
+        method: 'GET',
+        token,
+      });
+      expect(beforeLogout.status).toBe(200);
+
+      const logoutRes = await helper.request('/api/auth/logout', {
+        method: 'POST',
+        token,
+      });
+      expect(logoutRes.status).toBe(200);
+      expect(logoutRes.json).toEqual({
+        success: true,
+        message: 'Logged out successfully.',
+        data: { loggedOut: true },
+      });
+
+      const afterLogout = await helper.request('/api/users/me', {
+        method: 'GET',
+        token,
+      });
+      expect(afterLogout.status).toBe(401);
+      expect(afterLogout.json.success).toBe(false);
+
+      const cookieOnlyAttempt = await helper.request('/api/users/me', {
+        method: 'GET',
+        headers: {
+          Cookie: `token=${token}; accessToken=${token}`,
+        },
+      });
+      expect(cookieOnlyAttempt.status).toBe(401);
     });
   });
 });

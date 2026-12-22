@@ -2,12 +2,29 @@
 
 import React, {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
   useState,
 } from "react";
-import { clearAuthToken, setAuthToken } from "./api";
+import {
+  ApiError,
+  backendApi,
+  clearAuthToken,
+  clearBrowserAuthCookies,
+  getAuthToken,
+  parseBackendGameDetail,
+  parseBackendGameList,
+  parseBackendLibrary,
+  parseBackendOrders,
+  parseBackendPublisherDetail,
+  parseBackendPublisherList,
+  parseBackendReviews,
+  parseBackendUserProfile,
+  parseBackendWishlist,
+  setAuthToken,
+} from "./api";
 import {
   SEED_GAMES,
   SEED_LIBRARY,
@@ -78,8 +95,45 @@ export function calculateCheckoutPricing(
   };
 }
 
+export interface ActionResult<T = void> {
+  ok: boolean;
+  data?: T;
+  error?: string;
+}
+
+export interface SignUpFormInput {
+  username: string;
+  firstName: string;
+  lastName: string;
+  surname: string;
+  email: string;
+  phone: string;
+  country: string;
+  gender: "M" | "F";
+  dateOfBirth: string;
+  password: string;
+  confirmPassword: string;
+}
+
+const EMPTY_USER: UserProfile = {
+  username: "",
+  firstName: "",
+  lastName: "",
+  surname: "",
+  email: "",
+  phone: "",
+  country: "",
+  gender: "M",
+  dateOfBirth: "",
+  computedAge: undefined,
+  memberSince: "",
+  isVerified: false,
+  role: "USER",
+};
+
 interface StoreState {
   isAuthenticated: boolean;
+  backendConnected: boolean;
   user: UserProfile;
   games: Game[];
   publishers: Publisher[];
@@ -91,6 +145,7 @@ interface StoreState {
 }
 
 interface StoreContextValue extends StoreState {
+  isHydrated: boolean;
   setSearchQuery: (query: string) => void;
   getPublisher: (publisherId: string) => Publisher | undefined;
   getGame: (gameId: string) => Game | undefined;
@@ -98,115 +153,319 @@ interface StoreContextValue extends StoreState {
   getGameRating: (gameId: string) => { average: number; count: number };
   isOwned: (gameId: string) => boolean;
   isWishlisted: (gameId: string) => boolean;
-  toggleWishlist: (gameId: string) => void;
-  removeFromWishlist: (gameId: string) => void;
+  loadGameDetail: (gameId: string) => Promise<void>;
+  loadPublisherDetail: (publisherId: string) => Promise<void>;
+  toggleWishlist: (gameId: string) => Promise<ActionResult>;
+  removeFromWishlist: (gameId: string) => Promise<ActionResult>;
   purchaseGame: (
     gameId: string,
     paymentMethod: PaymentMethod,
     paymentDetails?: PaymentDetails
-  ) => OrderItem | null;
-  postReview: (gameId: string, rating: number, comment: string) => Review | null;
+  ) => Promise<ActionResult<OrderItem>>;
+  purchaseGames: (
+    gameIds: string[],
+    paymentMethod: PaymentMethod,
+    paymentDetails?: PaymentDetails
+  ) => Promise<ActionResult<OrderItem[]>>;
+  postReview: (
+    gameId: string,
+    rating: number,
+    comment: string
+  ) => Promise<ActionResult<Review>>;
   editReview: (
     gameId: string,
     reviewId: string,
     rating: number,
     comment: string
-  ) => Review | null;
-  deleteReview: (gameId: string, reviewId: string) => boolean;
+  ) => Promise<ActionResult<Review>>;
+  deleteReview: (gameId: string, reviewId: string) => Promise<ActionResult>;
   updateProfile: (
-    patch: Partial<Omit<UserProfile, "email" | "memberSince" | "isVerified" | "role">>
-  ) => void;
+    patch: Omit<
+      UserProfile,
+      "userId" | "email" | "memberSince" | "isVerified" | "role" | "computedAge"
+    >
+  ) => Promise<ActionResult<{ computedAge?: number }>>;
   verifyAccount: () => void;
-  login: (identifier: string, accessToken?: string) => void;
-  signUp: (
-    data: Omit<UserProfile, "memberSince" | "isVerified" | "role">,
-    accessToken?: string
-  ) => void;
-  logout: () => void;
+  login: (identifier: string, password: string) => Promise<ActionResult>;
+  signUp: (data: SignUpFormInput) => Promise<ActionResult>;
+  logout: () => Promise<void>;
 }
 
-const STORAGE_KEY = "sunib_game_store_state_v2";
+const STORAGE_KEY = "sunib_game_store_state_v3";
+const LEGACY_STORAGE_KEYS = ["sunib_game_store_state_v1", "sunib_game_store_state_v2"];
 
 const DEFAULT_STATE: StoreState = {
-  isAuthenticated: true,
-  user: SEED_USER,
+  isAuthenticated: false,
+  backendConnected: false,
+  user: EMPTY_USER,
   games: SEED_GAMES,
   publishers: SEED_PUBLISHERS,
   reviews: SEED_REVIEWS,
-  library: SEED_LIBRARY,
-  wishlist: SEED_WISHLIST,
-  orders: SEED_ORDERS,
+  library: [],
+  wishlist: [],
+  orders: [],
   searchQuery: "",
 };
+
+function isNetworkError(error: unknown): boolean {
+  return !(error instanceof ApiError);
+}
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<StoreState>(DEFAULT_STATE);
-  const [hydrated, setHydrated] = useState(false);
+  const [isHydrated, setIsHydrated] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {
-      if (!active) return;
-      try {
-        const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved) as Partial<StoreState>;
-          setState((prev) => ({
-            ...prev,
-            isAuthenticated:
-              typeof parsed.isAuthenticated === "boolean"
-                ? parsed.isAuthenticated
-                : prev.isAuthenticated,
-            user: parsed.user ?? prev.user,
-            reviews: Array.isArray(parsed.reviews)
-              ? parsed.reviews
-              : prev.reviews,
-            library: Array.isArray(parsed.library)
-              ? parsed.library
-              : prev.library,
-            wishlist: Array.isArray(parsed.wishlist)
-              ? parsed.wishlist
-              : prev.wishlist,
-            orders: Array.isArray(parsed.orders) ? parsed.orders : prev.orders,
-          }));
-        }
-      } catch {
-        // Ignore corrupt local storage and use seed state.
-      } finally {
-        setHydrated(true);
-      }
-    });
-    return () => {
-      active = false;
+  const hydrateAuthenticatedUserFromBackend = useCallback(async () => {
+    const [profileRes, libraryRes, wishlistRes, ordersRes] = await Promise.all([
+      backendApi.getProfile(),
+      backendApi.getLibrary(),
+      backendApi.getWishlist(),
+      backendApi.getOrderHistory(),
+    ]);
+
+    return {
+      user: parseBackendUserProfile(profileRes.data),
+      library: parseBackendLibrary(libraryRes.data),
+      wishlist: parseBackendWishlist(wishlistRes.data),
+      orders: parseBackendOrders(ordersRes.data),
     };
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    let active = true;
+
+    async function hydrate() {
+      // Remove any legacy pre-auth localStorage keys to avoid stale sessions.
+      try {
+        for (const key of LEGACY_STORAGE_KEYS) {
+          window.localStorage.removeItem(key);
+        }
+      } catch {
+        // Ignore storage errors.
+      }
+
+      let nextGames = SEED_GAMES;
+      let nextPublishers = SEED_PUBLISHERS;
+      let backendConnected = false;
+
+      // 1. Load public catalog from BE JSON (with graceful offline fallback)
+      try {
+        const [gamesRes, publishersRes, featuredRes] = await Promise.all([
+          backendApi.getGames(),
+          backendApi.getPublishers(),
+          backendApi.getFeaturedGame().catch(() => null),
+        ]);
+        nextGames = parseBackendGameList(
+          gamesRes.data,
+          featuredRes?.data ?? null,
+          SEED_GAMES
+        );
+        nextPublishers = parseBackendPublisherList(
+          publishersRes.data,
+          SEED_PUBLISHERS
+        );
+        backendConnected = true;
+      } catch {
+        backendConnected = false;
+      }
+
+      // 2. Validate existing Bearer session if present (never trust cookies!)
+      const token = getAuthToken();
+      let isAuthenticated = false;
+      let nextUser = EMPTY_USER;
+      let nextLibrary: LibraryItem[] = [];
+      let nextWishlist: WishlistItem[] = [];
+      let nextOrders: OrderItem[] = [];
+      let nextReviews = SEED_REVIEWS;
+
+      if (token && backendConnected) {
+        try {
+          const authData = await hydrateAuthenticatedUserFromBackend();
+          isAuthenticated = true;
+          nextUser = authData.user;
+          nextLibrary = authData.library;
+          nextWishlist = authData.wishlist;
+          nextOrders = authData.orders;
+        } catch {
+          // Token expired, revoked after logout, or invalid -> enforce logged-out state
+          clearAuthToken();
+          isAuthenticated = false;
+          nextUser = EMPTY_USER;
+          nextLibrary = [];
+          nextWishlist = [];
+          nextOrders = [];
+        }
+      } else if (token && !backendConnected) {
+        // Offline preview fallback only if user explicitly logged in via offline mode
+        try {
+          const saved = window.localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved) as Partial<StoreState>;
+            if (parsed.isAuthenticated && parsed.user?.username) {
+              isAuthenticated = true;
+              nextUser = parsed.user;
+              nextLibrary = Array.isArray(parsed.library)
+                ? parsed.library
+                : SEED_LIBRARY;
+              nextWishlist = Array.isArray(parsed.wishlist)
+                ? parsed.wishlist
+                : SEED_WISHLIST;
+              nextOrders = Array.isArray(parsed.orders)
+                ? parsed.orders
+                : SEED_ORDERS;
+              if (Array.isArray(parsed.reviews)) {
+                nextReviews = parsed.reviews;
+              }
+            }
+          }
+        } catch {
+          clearAuthToken();
+        }
+      }
+
+      if (!active) return;
+
+      setState((prev) => ({
+        ...prev,
+        isAuthenticated,
+        backendConnected,
+        user: nextUser,
+        games: nextGames,
+        publishers: nextPublishers,
+        reviews: nextReviews,
+        library: nextLibrary,
+        wishlist: nextWishlist,
+        orders: nextOrders,
+      }));
+      setIsHydrated(true);
+    }
+
+    void hydrate();
+    return () => {
+      active = false;
+    };
+  }, [hydrateAuthenticatedUserFromBackend]);
+
+  // Persist offline preview state only when authenticated without live BE
+  useEffect(() => {
+    if (!isHydrated) return;
     try {
-      const toPersist = {
-        isAuthenticated: state.isAuthenticated,
-        user: state.user,
-        reviews: state.reviews,
-        library: state.library,
-        wishlist: state.wishlist,
-        orders: state.orders,
-      };
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
+      if (!state.isAuthenticated) {
+        window.localStorage.removeItem(STORAGE_KEY);
+        return;
+      }
+      if (!state.backendConnected) {
+        const toPersist = {
+          isAuthenticated: state.isAuthenticated,
+          user: state.user,
+          reviews: state.reviews,
+          library: state.library,
+          wishlist: state.wishlist,
+          orders: state.orders,
+        };
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(toPersist));
+      }
     } catch {
       // Ignore storage quota errors.
     }
   }, [
-    hydrated,
+    isHydrated,
     state.isAuthenticated,
+    state.backendConnected,
     state.user,
     state.reviews,
     state.library,
     state.wishlist,
     state.orders,
   ]);
+
+  const loadGameDetail = useCallback(async (gameId: string) => {
+    if (!gameId) return;
+    try {
+      const [detailRes, reviewsRes] = await Promise.all([
+        backendApi.getGameDetail(gameId),
+        backendApi.getGameReviews(gameId).catch(() => null),
+      ]);
+
+      setState((prev) => {
+        const existingGame = prev.games.find((g) => g.gameId === gameId);
+        const parsedGame = parseBackendGameDetail(detailRes.data, existingGame);
+        const nextGames = existingGame
+          ? prev.games.map((g) => (g.gameId === gameId ? parsedGame : g))
+          : [...prev.games, parsedGame];
+
+        let nextReviews = prev.reviews;
+        if (reviewsRes) {
+          const parsedReviews = parseBackendReviews(gameId, reviewsRes.data);
+          nextReviews = [
+            ...parsedReviews,
+            ...prev.reviews.filter((r) => r.gameId !== gameId),
+          ];
+        }
+
+        // Keep publisher summary updated if not already present
+        const pubSummary = detailRes.data.publisher;
+        const pubExists = prev.publishers.some(
+          (p) => p.publisherId === pubSummary.publisherId
+        );
+        const nextPublishers = pubExists
+          ? prev.publishers
+          : [
+              ...prev.publishers,
+              {
+                publisherId: pubSummary.publisherId,
+                code: pubSummary.code,
+                name: pubSummary.name,
+                country: pubSummary.country,
+                website: "",
+                contactEmail: "",
+                isSdg8Partner: true,
+              },
+            ];
+
+        return {
+          ...prev,
+          backendConnected: true,
+          games: nextGames,
+          publishers: nextPublishers,
+          reviews: nextReviews,
+        };
+      });
+    } catch {
+      // Keep existing hydrated/seed state if backend is unreachable.
+    }
+  }, []);
+
+  const loadPublisherDetail = useCallback(async (publisherId: string) => {
+    if (!publisherId) return;
+    try {
+      const detailRes = await backendApi.getPublisherDetail(publisherId);
+      setState((prev) => {
+        const existingPub = prev.publishers.find(
+          (p) => p.publisherId === publisherId
+        );
+        const parsedPub = parseBackendPublisherDetail(
+          detailRes.data,
+          existingPub
+        );
+        const nextPublishers = existingPub
+          ? prev.publishers.map((p) =>
+              p.publisherId === publisherId ? parsedPub : p
+            )
+          : [...prev.publishers, parsedPub];
+
+        return {
+          ...prev,
+          backendConnected: true,
+          publishers: nextPublishers,
+        };
+      });
+    } catch {
+      // Keep existing state if backend is unreachable.
+    }
+  }, []);
 
   const value = useMemo<StoreContextValue>(() => {
     const getPublisher = (publisherId: string) =>
@@ -222,26 +481,73 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const getGameRating = (gameId: string) => {
       const list = state.reviews.filter((r) => r.gameId === gameId);
-      if (list.length === 0) return { average: 0, count: 0 };
-      const sum = list.reduce((acc, r) => acc + r.rating, 0);
-      return {
-        average: Math.round((sum / list.length) * 10) / 10,
-        count: list.length,
-      };
+      if (list.length > 0) {
+        const sum = list.reduce((acc, r) => acc + r.rating, 0);
+        return {
+          average: Math.round((sum / list.length) * 10) / 10,
+          count: list.length,
+        };
+      }
+      const game = state.games.find((g) => g.gameId === gameId);
+      if (game && typeof game.averageRating === "number" && (game.reviewCount ?? 0) > 0) {
+        return {
+          average: Math.round(game.averageRating * 10) / 10,
+          count: game.reviewCount ?? 0,
+        };
+      }
+      return { average: 0, count: 0 };
     };
 
     const isOwned = (gameId: string) =>
+      state.isAuthenticated &&
       state.library.some((item) => item.gameId === gameId);
 
     const isWishlisted = (gameId: string) =>
+      state.isAuthenticated &&
       state.wishlist.some((item) => item.gameId === gameId);
 
     const setSearchQuery = (searchQuery: string) =>
       setState((prev) => ({ ...prev, searchQuery }));
 
-    const toggleWishlist = (gameId: string) => {
+    const toggleWishlist = async (gameId: string): Promise<ActionResult> => {
+      if (!state.isAuthenticated) {
+        return { ok: false, error: "Please log in to manage your wishlist." };
+      }
+      if (state.library.some((l) => l.gameId === gameId)) {
+        return { ok: false, error: "This game is already in your library." };
+      }
+
+      const exists = state.wishlist.some((w) => w.gameId === gameId);
+      const token = getAuthToken();
+
+      if (token && state.backendConnected) {
+        try {
+          if (exists) {
+            await backendApi.removeWishlist(gameId);
+            setState((prev) => ({
+              ...prev,
+              wishlist: prev.wishlist.filter((w) => w.gameId !== gameId),
+            }));
+          } else {
+            const res = await backendApi.addWishlist(gameId);
+            setState((prev) => ({
+              ...prev,
+              wishlist: [
+                { gameId: res.data.gameId, addedAt: res.data.addedAt },
+                ...prev.wishlist.filter((w) => w.gameId !== gameId),
+              ],
+            }));
+          }
+          return { ok: true };
+        } catch (err) {
+          if (err instanceof ApiError) {
+            return { ok: false, error: err.message };
+          }
+          return { ok: false, error: "Failed to update wishlist." };
+        }
+      }
+
       setState((prev) => {
-        const exists = prev.wishlist.some((w) => w.gameId === gameId);
         if (exists) {
           return {
             ...prev,
@@ -254,19 +560,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           wishlist: [{ gameId, addedAt: today }, ...prev.wishlist],
         };
       });
+      return { ok: true };
     };
 
-    const removeFromWishlist = (gameId: string) => {
+    const removeFromWishlist = async (gameId: string): Promise<ActionResult> => {
+      if (!state.isAuthenticated) {
+        return { ok: false, error: "Authentication required." };
+      }
+      const token = getAuthToken();
+      if (token && state.backendConnected) {
+        try {
+          await backendApi.removeWishlist(gameId);
+        } catch (err) {
+          if (err instanceof ApiError) {
+            return { ok: false, error: err.message };
+          }
+          return { ok: false, error: "Failed to remove item from wishlist." };
+        }
+      }
       setState((prev) => ({
         ...prev,
         wishlist: prev.wishlist.filter((w) => w.gameId !== gameId),
       }));
+      return { ok: true };
     };
 
-    const purchaseGame = (
+    const purchaseSingleOffline = (
       gameId: string,
       paymentMethod: PaymentMethod,
-      _paymentDetails?: PaymentDetails
+      offset = 0
     ): OrderItem | null => {
       const game = state.games.find((g) => g.gameId === gameId);
       if (!game) return null;
@@ -280,9 +602,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         game.discountPercent ?? 0
       );
       const today = new Date().toISOString().slice(0, 10);
-      const order: OrderItem = {
+      return {
         orderId: `ORD-${today.replace(/-/g, "")}-${String(
-          state.orders.length + 1
+          state.orders.length + 1 + offset
         ).padStart(3, "0")}`,
         gameId: game.gameId,
         gameTitle: game.title,
@@ -292,36 +614,206 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         status: "PAID",
         purchasedAt: today,
       };
+    };
+
+    const purchaseGames = async (
+      gameIds: string[],
+      paymentMethod: PaymentMethod,
+      paymentDetails?: PaymentDetails
+    ): Promise<ActionResult<OrderItem[]>> => {
+      if (!state.isAuthenticated) {
+        return { ok: false, error: "Please log in to complete checkout." };
+      }
+
+      const uniqueIds = Array.from(new Set(gameIds.filter(Boolean)));
+      const unownedIds = uniqueIds.filter(
+        (id) => !state.library.some((l) => l.gameId === id)
+      );
+
+      if (unownedIds.length === 0) {
+        return {
+          ok: false,
+          error: "You already own all selected games in your library.",
+        };
+      }
+
+      const token = getAuthToken();
+      const createdOrders: OrderItem[] = [];
+      const purchasedGameIds: string[] = [];
+
+      if (token && state.backendConnected) {
+        try {
+          for (const gameId of unownedIds) {
+            const res = await backendApi.checkout(
+              gameId,
+              paymentMethod,
+              paymentDetails
+            );
+            const game = state.games.find((g) => g.gameId === gameId);
+            const pub = game
+              ? state.publishers.find((p) => p.publisherId === game.publisherId)
+              : undefined;
+            createdOrders.push({
+              orderId: res.data.orderId,
+              gameId: res.data.gameId,
+              gameTitle: res.data.gameTitle,
+              publisherName: pub?.name ?? "Studio Partner",
+              amountPaid: Number(res.data.amountPaid) || 0,
+              paymentMethod: res.data.paymentMethod,
+              status: res.data.paymentStatus,
+              purchasedAt: res.data.purchasedAt,
+            });
+            purchasedGameIds.push(gameId);
+          }
+
+          // Refresh library, wishlist & order history from BE for 100% consistency
+          const [libraryRes, wishlistRes, ordersRes] = await Promise.all([
+            backendApi.getLibrary().catch(() => null),
+            backendApi.getWishlist().catch(() => null),
+            backendApi.getOrderHistory().catch(() => null),
+          ]);
+
+          setState((prev) => ({
+            ...prev,
+            library: libraryRes
+              ? parseBackendLibrary(libraryRes.data)
+              : [
+                  ...createdOrders.map((o) => ({
+                    gameId: o.gameId,
+                    purchasedAt: o.purchasedAt,
+                    status: "Ready" as const,
+                  })),
+                  ...prev.library,
+                ],
+            wishlist: wishlistRes
+              ? parseBackendWishlist(wishlistRes.data)
+              : prev.wishlist.filter((w) => !purchasedGameIds.includes(w.gameId)),
+            orders: ordersRes
+              ? parseBackendOrders(ordersRes.data)
+              : [...createdOrders, ...prev.orders],
+          }));
+
+          return { ok: true, data: createdOrders };
+        } catch (err) {
+          // If some games succeeded before an error, sync the successful ones
+          if (createdOrders.length > 0) {
+            setState((prev) => ({
+              ...prev,
+              library: [
+                ...createdOrders.map((o) => ({
+                  gameId: o.gameId,
+                  purchasedAt: o.purchasedAt,
+                  status: "Ready" as const,
+                })),
+                ...prev.library,
+              ],
+              wishlist: prev.wishlist.filter(
+                (w) => !purchasedGameIds.includes(w.gameId)
+              ),
+              orders: [...createdOrders, ...prev.orders],
+            }));
+          }
+          if (err instanceof ApiError) {
+            return { ok: false, error: err.message };
+          }
+          return { ok: false, error: "Checkout failed. Please try again." };
+        }
+      }
+
+      // Offline fallback mode
+      unownedIds.forEach((gameId, idx) => {
+        const order = purchaseSingleOffline(gameId, paymentMethod, idx);
+        if (order) {
+          createdOrders.push(order);
+          purchasedGameIds.push(gameId);
+        }
+      });
+
+      if (createdOrders.length === 0) {
+        return { ok: false, error: "No valid unowned games to purchase." };
+      }
 
       setState((prev) => ({
         ...prev,
         library: [
-          { gameId, purchasedAt: today, status: "Ready" },
+          ...createdOrders.map((o) => ({
+            gameId: o.gameId,
+            purchasedAt: o.purchasedAt,
+            status: "Ready" as const,
+          })),
           ...prev.library,
         ],
-        wishlist: prev.wishlist.filter((w) => w.gameId !== gameId),
-        orders: [order, ...prev.orders],
+        wishlist: prev.wishlist.filter(
+          (w) => !purchasedGameIds.includes(w.gameId)
+        ),
+        orders: [...createdOrders, ...prev.orders],
       }));
 
-      return order;
+      return { ok: true, data: createdOrders };
     };
 
-    const postReview = (
+    const purchaseGame = async (
+      gameId: string,
+      paymentMethod: PaymentMethod,
+      paymentDetails?: PaymentDetails
+    ): Promise<ActionResult<OrderItem>> => {
+      const result = await purchaseGames([gameId], paymentMethod, paymentDetails);
+      if (!result.ok || !result.data?.[0]) {
+        return { ok: false, error: result.error ?? "Checkout failed." };
+      }
+      return { ok: true, data: result.data[0] };
+    };
+
+    const postReview = async (
       gameId: string,
       rating: number,
       comment: string
-    ): Review | null => {
+    ): Promise<ActionResult<Review>> => {
       const trimmed = comment.trim();
-      if (!state.isAuthenticated) return null;
-      if (!state.library.some((item) => item.gameId === gameId)) return null;
+      if (!state.isAuthenticated) {
+        return { ok: false, error: "Please log in to post a review." };
+      }
+      if (!state.library.some((item) => item.gameId === gameId)) {
+        return {
+          ok: false,
+          error: "You must own this game in your library to post a review.",
+        };
+      }
       if (
         state.reviews.some(
           (r) => r.gameId === gameId && r.username === state.user.username
         )
       ) {
-        return null;
+        return { ok: false, error: "You have already reviewed this game." };
       }
-      if (!trimmed || rating < 1 || rating > 5) return null;
+      if (!trimmed || rating < 1 || rating > 5) {
+        return { ok: false, error: "Please provide a valid rating and comment." };
+      }
+
+      const token = getAuthToken();
+      if (token && state.backendConnected) {
+        try {
+          const res = await backendApi.createReview(gameId, rating, trimmed);
+          const created: Review = {
+            reviewId: res.data.reviewId,
+            gameId,
+            username: res.data.username,
+            rating: Number(res.data.rating),
+            comment: res.data.comment,
+            createdAt: res.data.createdAt,
+          };
+          setState((prev) => ({
+            ...prev,
+            reviews: [created, ...prev.reviews],
+          }));
+          return { ok: true, data: created };
+        } catch (err) {
+          if (err instanceof ApiError) {
+            return { ok: false, error: err.message };
+          }
+          return { ok: false, error: "Failed to submit review." };
+        }
+      }
 
       const today = new Date().toISOString().slice(0, 10);
       const review: Review = {
@@ -336,126 +828,320 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         reviews: [review, ...prev.reviews],
       }));
-      return review;
+      return { ok: true, data: review };
     };
 
-    const editReview = (
+    const editReview = async (
       gameId: string,
       reviewId: string,
       rating: number,
       comment: string
-    ): Review | null => {
+    ): Promise<ActionResult<Review>> => {
       const trimmed = comment.trim();
-      if (!state.isAuthenticated) return null;
-      if (!state.library.some((item) => item.gameId === gameId)) return null;
-      if (!trimmed || rating < 1 || rating > 5) return null;
-
-      const existing = state.reviews.find(
-        (r) => r.gameId === gameId && r.reviewId === reviewId
-      );
-      if (!existing || existing.username !== state.user.username) {
-        return null;
+      if (!state.isAuthenticated) {
+        return { ok: false, error: "Authentication required." };
+      }
+      if (!state.library.some((item) => item.gameId === gameId)) {
+        return { ok: false, error: "You must own this game to edit your review." };
+      }
+      if (!trimmed || rating < 1 || rating > 5) {
+        return { ok: false, error: "Please provide a valid rating and comment." };
       }
 
-      const updated: Review = {
-        ...existing,
-        rating,
-        comment: trimmed,
-      };
-      setState((prev) => ({
-        ...prev,
-        reviews: prev.reviews.map((r) =>
-          r.reviewId === reviewId ? updated : r
-        ),
-      }));
-      return updated;
-    };
-
-    const deleteReview = (gameId: string, reviewId: string): boolean => {
-      if (!state.isAuthenticated) return false;
       const existing = state.reviews.find(
         (r) => r.gameId === gameId && r.reviewId === reviewId
       );
       if (!existing || existing.username !== state.user.username) {
-        return false;
+        return { ok: false, error: "You can only edit your own review." };
+      }
+
+      const token = getAuthToken();
+      if (token && state.backendConnected) {
+        try {
+          const res = await backendApi.updateReview(
+            gameId,
+            reviewId,
+            rating,
+            trimmed
+          );
+          const updated: Review = {
+            ...existing,
+            rating: Number(res.data.rating),
+            comment: res.data.comment,
+          };
+          setState((prev) => ({
+            ...prev,
+            reviews: prev.reviews.map((r) =>
+              r.reviewId === reviewId ? updated : r
+            ),
+          }));
+          return { ok: true, data: updated };
+        } catch (err) {
+          if (err instanceof ApiError) {
+            return { ok: false, error: err.message };
+          }
+          return { ok: false, error: "Failed to update review." };
+        }
+      }
+
+      const updated: Review = { ...existing, rating, comment: trimmed };
+      setState((prev) => ({
+        ...prev,
+        reviews: prev.reviews.map((r) => (r.reviewId === reviewId ? updated : r)),
+      }));
+      return { ok: true, data: updated };
+    };
+
+    const deleteReview = async (
+      gameId: string,
+      reviewId: string
+    ): Promise<ActionResult> => {
+      if (!state.isAuthenticated) {
+        return { ok: false, error: "Authentication required." };
+      }
+      const existing = state.reviews.find(
+        (r) => r.gameId === gameId && r.reviewId === reviewId
+      );
+      if (!existing || existing.username !== state.user.username) {
+        return { ok: false, error: "You can only delete your own review." };
+      }
+
+      const token = getAuthToken();
+      if (token && state.backendConnected) {
+        try {
+          await backendApi.deleteReview(gameId, reviewId);
+        } catch (err) {
+          if (err instanceof ApiError) {
+            return { ok: false, error: err.message };
+          }
+          return { ok: false, error: "Failed to delete review." };
+        }
       }
 
       setState((prev) => ({
         ...prev,
         reviews: prev.reviews.filter((r) => r.reviewId !== reviewId),
       }));
-      return true;
+      return { ok: true };
     };
 
-    const updateProfile = (
-      patch: Partial<
-        Omit<UserProfile, "email" | "memberSince" | "isVerified" | "role">
+    const updateProfile = async (
+      patch: Omit<
+        UserProfile,
+        "userId" | "email" | "memberSince" | "isVerified" | "role" | "computedAge"
       >
-    ) => {
+    ): Promise<ActionResult<{ computedAge?: number }>> => {
+      if (!state.isAuthenticated) {
+        return { ok: false, error: "Authentication required." };
+      }
+
+      const token = getAuthToken();
+      if (token && state.backendConnected) {
+        try {
+          const res = await backendApi.updateProfile(patch);
+          setState((prev) => ({
+            ...prev,
+            user: {
+              ...prev.user,
+              ...patch,
+              username: res.data.username || patch.username,
+              computedAge: res.data.computedAge,
+            },
+          }));
+          return { ok: true, data: { computedAge: res.data.computedAge } };
+        } catch (err) {
+          if (err instanceof ApiError) {
+            return { ok: false, error: err.message };
+          }
+          return { ok: false, error: "Failed to save profile changes." };
+        }
+      }
+
       setState((prev) => ({
         ...prev,
-        user: { ...prev.user, ...patch },
+        user: { ...prev.user, ...patch, computedAge: undefined },
       }));
+      return { ok: true };
     };
 
     const verifyAccount = () => {
+      if (!state.isAuthenticated) return;
       setState((prev) => ({
         ...prev,
         user: { ...prev.user, isVerified: true },
       }));
     };
 
-    const login = (identifier: string, accessToken?: string) => {
-      if (accessToken) {
-        setAuthToken(accessToken);
-      }
-      setState((prev) => {
-        const clean = identifier.trim();
-        const isEmail = clean.includes("@");
-        return {
+    const login = async (
+      identifier: string,
+      password: string
+    ): Promise<ActionResult> => {
+      try {
+        const res = await backendApi.login(identifier.trim(), password);
+        setAuthToken(res.data.accessToken);
+
+        const authData = await hydrateAuthenticatedUserFromBackend();
+        setState((prev) => ({
           ...prev,
           isAuthenticated: true,
-          user: {
-            ...prev.user,
-            username: clean
-              ? isEmail
-                ? clean.split("@")[0]
-                : clean.replace(/^@/, "")
-              : prev.user.username,
-            email: isEmail ? clean : prev.user.email,
-          },
-        };
-      });
+          backendConnected: true,
+          user: { ...authData.user, role: res.data.user.role },
+          library: authData.library,
+          wishlist: authData.wishlist,
+          orders: authData.orders,
+        }));
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ApiError) {
+          return { ok: false, error: err.message };
+        }
+        if (isNetworkError(err)) {
+          // Offline preview mode fallback when BE server isn't running locally
+          const clean = identifier.trim();
+          const isEmail = clean.includes("@");
+          setAuthToken("offline-preview-token");
+          setState((prev) => ({
+            ...prev,
+            isAuthenticated: true,
+            backendConnected: false,
+            user: {
+              ...SEED_USER,
+              username: clean
+                ? isEmail
+                  ? clean.split("@")[0]
+                  : clean.replace(/^@/, "")
+                : SEED_USER.username,
+              email: isEmail ? clean : SEED_USER.email,
+            },
+            library: SEED_LIBRARY,
+            wishlist: SEED_WISHLIST,
+            orders: SEED_ORDERS,
+          }));
+          return { ok: true };
+        }
+        return { ok: false, error: "Unable to log in right now." };
+      }
     };
 
-    const signUp = (
-      data: Omit<UserProfile, "memberSince" | "isVerified" | "role">,
-      accessToken?: string
-    ) => {
-      if (accessToken) {
-        setAuthToken(accessToken);
+    const signUp = async (data: SignUpFormInput): Promise<ActionResult> => {
+      try {
+        const res = await backendApi.register({
+          ...data,
+          username: data.username.trim().replace(/^@/, ""),
+          firstName: data.firstName.trim(),
+          lastName: data.lastName.trim(),
+          surname: data.surname.trim(),
+          email: data.email.trim(),
+          phone: data.phone.trim(),
+          country: data.country.trim(),
+        });
+
+        setAuthToken(res.data.accessToken);
+        const today = new Date().toISOString().slice(0, 10);
+
+        let hydratedUser: UserProfile = {
+          userId: res.data.userId,
+          username: res.data.username,
+          firstName: data.firstName.trim(),
+          lastName: data.lastName.trim(),
+          surname: data.surname.trim(),
+          email: res.data.email,
+          phone: data.phone.trim(),
+          country: data.country.trim(),
+          gender: data.gender,
+          dateOfBirth: data.dateOfBirth,
+          memberSince: today,
+          isVerified: res.data.isVerified,
+          role: res.data.role,
+        };
+
+        try {
+          const profileRes = await backendApi.getProfile();
+          hydratedUser = parseBackendUserProfile(profileRes.data, res.data.role);
+        } catch {
+          // Use registration response fields if profile fetch fails.
+        }
+
+        setState((prev) => ({
+          ...prev,
+          isAuthenticated: true,
+          backendConnected: true,
+          user: hydratedUser,
+          library: [],
+          wishlist: [],
+          orders: [],
+        }));
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ApiError) {
+          return { ok: false, error: err.message };
+        }
+        if (isNetworkError(err)) {
+          const today = new Date().toISOString().slice(0, 10);
+          setAuthToken("offline-preview-token");
+          setState((prev) => ({
+            ...prev,
+            isAuthenticated: true,
+            backendConnected: false,
+            user: {
+              username: data.username.trim().replace(/^@/, ""),
+              firstName: data.firstName.trim(),
+              lastName: data.lastName.trim(),
+              surname: data.surname.trim(),
+              email: data.email.trim(),
+              phone: data.phone.trim(),
+              country: data.country.trim(),
+              gender: data.gender,
+              dateOfBirth: data.dateOfBirth,
+              memberSince: today,
+              isVerified: false,
+              role: "USER",
+            },
+            library: [],
+            wishlist: [],
+            orders: [],
+          }));
+          return { ok: true };
+        }
+        return { ok: false, error: "Unable to create account right now." };
       }
-      const today = new Date().toISOString().slice(0, 10);
+    };
+
+    const logout = async (): Promise<void> => {
+      const token = getAuthToken();
+      if (token && state.backendConnected) {
+        try {
+          await backendApi.logout();
+        } catch {
+          // Even if BE logout call fails, strictly purge local session.
+        }
+      }
+
+      clearAuthToken();
+      clearBrowserAuthCookies();
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+        for (const key of LEGACY_STORAGE_KEYS) {
+          window.localStorage.removeItem(key);
+        }
+        window.sessionStorage.clear();
+      } catch {
+        // Ignore storage errors.
+      }
+
       setState((prev) => ({
         ...prev,
-        isAuthenticated: true,
-        user: {
-          ...data,
-          username: data.username.replace(/^@/, ""),
-          memberSince: today,
-          isVerified: false,
-          role: "USER",
-        },
+        isAuthenticated: false,
+        user: EMPTY_USER,
+        library: [],
+        wishlist: [],
+        orders: [],
       }));
-    };
-
-    const logout = () => {
-      clearAuthToken();
-      setState((prev) => ({ ...prev, isAuthenticated: false }));
     };
 
     return {
       ...state,
+      isHydrated,
       setSearchQuery,
       getPublisher,
       getGame,
@@ -463,9 +1149,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       getGameRating,
       isOwned,
       isWishlisted,
+      loadGameDetail,
+      loadPublisherDetail,
       toggleWishlist,
       removeFromWishlist,
       purchaseGame,
+      purchaseGames,
       postReview,
       editReview,
       deleteReview,
@@ -475,7 +1164,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       signUp,
       logout,
     };
-  }, [state]);
+  }, [
+    state,
+    isHydrated,
+    loadGameDetail,
+    loadPublisherDetail,
+    hydrateAuthenticatedUserFromBackend,
+  ]);
 
   return (
     <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

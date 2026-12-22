@@ -7,6 +7,7 @@ import { Footer } from "@/components/Footer";
 import { GameBannerArt } from "@/components/GameBannerArt";
 import { GameCard } from "@/components/GameCard";
 import { Navbar } from "@/components/Navbar";
+import { StorefrontSkeleton } from "@/components/PageSkeleton";
 import { formatPrice } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { GameCategory, GameSortMode } from "@/lib/types";
@@ -14,7 +15,7 @@ import type { GameCategory, GameSortMode } from "@/lib/types";
 type PriceFilter = "all" | "free" | "paid";
 
 export default function StorefrontPage() {
-  const { games, publishers, searchQuery, getPublisher, getGameRating } =
+  const { isHydrated, games, publishers, searchQuery, getPublisher, getGameRating } =
     useStore();
   const [selectedCategory, setSelectedCategory] = useState<
     "All" | GameCategory
@@ -79,6 +80,10 @@ export default function StorefrontPage() {
     getPublisher,
     getGameRating,
   ]);
+
+  if (!isHydrated) {
+    return <StorefrontSkeleton />;
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">

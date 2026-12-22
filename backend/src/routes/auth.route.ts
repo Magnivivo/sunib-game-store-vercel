@@ -38,6 +38,12 @@ export class AuthRoutes {
     );
 
     this.router.post(
+      '/logout',
+      this.authMiddleware.authenticate(),
+      AsyncHandler.wrap(this.authController.logout),
+    );
+
+    this.router.post(
       '/verify-email',
       this.authMiddleware.authenticate(),
       ValidatorMiddleware.validateBody(ValidationSchemas.verifyEmailSchema, {

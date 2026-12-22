@@ -5,6 +5,7 @@ import type { SignOptions } from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { EnvConfig } from '../config/env.js';
+import { AuthMiddleware } from '../middlewares/auth.middleware.js';
 import { RateLimiterMiddleware } from '../middlewares/rate-limiter.middleware.js';
 import { AuthRepository } from '../repositories/auth.repository.js';
 import type {
@@ -212,6 +213,10 @@ export class AuthService {
         role: user.role,
       },
     };
+  }
+
+  public logout(token: string): void {
+    AuthMiddleware.revokeToken(token);
   }
 
   public async verifyEmail(

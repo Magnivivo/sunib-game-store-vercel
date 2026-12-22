@@ -2,25 +2,36 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Eye, EyeOff, Globe } from "lucide-react";
+import { Check, Circle, Eye, EyeOff, Globe } from "lucide-react";
 import { Suspense, useState } from "react";
+import { AuthSkeleton } from "@/components/PageSkeleton";
 import { SunibLogo } from "@/components/SunibLogo";
+import { validatePasswordComplexity } from "@/lib/format";
 import { useStore } from "@/lib/store";
+
+function RequiredMark() {
+  return (
+    <span className="ml-0.5 text-[#f87171]" aria-hidden="true">
+      *
+    </span>
+  );
+}
 
 function AuthCardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "signup" ? "signup" : "login";
-  const { login, signUp } = useStore();
+  const { isHydrated, login, signUp } = useStore();
 
   const [tab, setTab] = useState<"login" | "signup">(initialTab);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Log In fields
-  const [identifier, setIdentifier] = useState("johndoe");
-  const [loginPassword, setLoginPassword] = useState("password123");
+  const [identifier, setIdentifier] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
 
   // Sign Up fields
   const [username, setUsername] = useState("");
@@ -35,37 +46,73 @@ function AuthCardContent() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  const handleLogin = (e: React.FormEvent) => {
+  if (!isHydrated) {
+    return <AuthSkeleton />;
+  }
+
+  const passwordStatus = validatePasswordComplexity(password);
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier.trim() || !loginPassword.trim()) {
       setError("Please enter your username/email and password.");
       return;
     }
     setError("");
-    login(identifier);
-    router.push("/");
+    setIsSubmitting(true);
+    const res = await login(identifier, loginPassword);
+    setIsSubmitting(false);
+
+    if (!res.ok) {
+      setError(res.error ?? "Invalid username/email or password.");
+      return;
+    }
+    router.replace("/");
   };
 
-  const handleSignUp = (e: React.FormEvent) => {
+  const handleSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!passwordStatus.isValid) {
+      setError(
+        "Password must be at least 8 characters and include uppercase, lowercase, a number, and a special symbol."
+      );
+      return;
+    }
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
     setError("");
-    signUp({
-      username: username.trim() || "newuser",
-      firstName: firstName.trim() || "New",
-      lastName: lastName.trim() || "User",
-      surname: surname.trim() || lastName.trim() || "User",
+    setIsSubmitting(true);
+    const res = await signUp({
+      username: username.trim(),
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      surname: surname.trim(),
       email: email.trim(),
       phone: phone.trim(),
-      country: country.trim() || "Indonesia",
+      country: country.trim(),
       gender,
       dateOfBirth,
+      password,
+      confirmPassword,
     });
-    router.push("/verify");
+    setIsSubmitting(false);
+
+    if (!res.ok) {
+      setError(res.error ?? "Failed to create account.");
+      return;
+    }
+    router.replace("/verify");
   };
+
+  const passwordRules = [
+    { label: "At least 8 characters", met: passwordStatus.checks.minLength },
+    { label: "Uppercase letter (A–Z)", met: passwordStatus.checks.hasUppercase },
+    { label: "Lowercase letter (a–z)", met: passwordStatus.checks.hasLowercase },
+    { label: "Number (0–9)", met: passwordStatus.checks.hasNumber },
+    { label: "Special symbol (!@#$...)", met: passwordStatus.checks.hasSpecial },
+  ];
 
   return (
     <div className="grid w-full max-w-[1040px] grid-cols-1 overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#262628] shadow-2xl md:grid-cols-[1fr_1.4fr]">
@@ -85,7 +132,7 @@ function AuthCardContent() {
         </h1>
 
         <p className="mt-4 text-sm leading-relaxed text-[#a1a1aa]">
-          Access your PC game library, manage your wishlist, and purchase digital licenses with direct single-game checkout.
+          Access your PC game library, manage your wishlist, and purchase digital licenses with instant delivery.
         </p>
       </div>
 
@@ -131,14 +178,16 @@ function AuthCardContent() {
                 className="block text-xs font-semibold text-[#e4e4e7]"
               >
                 Email or Username
+                <RequiredMark />
               </label>
               <input
                 id="login-identifier"
                 type="text"
                 required
+                placeholder="Enter your username or email"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
+                className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
               />
             </div>
 
@@ -148,15 +197,17 @@ function AuthCardContent() {
                 className="block text-xs font-semibold text-[#e4e4e7]"
               >
                 Password
+                <RequiredMark />
               </label>
               <div className="relative mt-1.5">
                 <input
                   id="login-password"
                   type={showPassword ? "text" : "password"}
                   required
+                  placeholder="Enter your password"
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  className="h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] pr-11 pl-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
+                  className="h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] pr-11 pl-4 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                 />
                 <button
                   type="button"
@@ -177,15 +228,16 @@ function AuthCardContent() {
 
             <button
               type="submit"
-              className="mt-2 h-12 w-full cursor-pointer rounded-xl bg-[#ffd000] text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+              disabled={isSubmitting}
+              className="mt-2 h-12 w-full cursor-pointer rounded-xl bg-[#ffd000] text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Log In
+              {isSubmitting ? "Logging In..." : "Log In"}
             </button>
           </form>
         ) : (
           <form onSubmit={handleSignUp} className="mt-6 space-y-5">
             <p className="text-xs text-[#a1a1aa]">
-              Your profile details will appear on your Identity page.
+              All fields marked with <span className="text-[#f87171]">*</span> are required and will appear on your Account Details page.
             </p>
 
             {/* Identity */}
@@ -200,11 +252,16 @@ function AuthCardContent() {
                     className="block text-xs font-semibold text-[#e4e4e7]"
                   >
                     Username
+                    <RequiredMark />
                   </label>
                   <input
                     id="su-username"
                     type="text"
                     required
+                    minLength={3}
+                    maxLength={50}
+                    pattern="^[a-zA-Z0-9_.-]+$"
+                    title="3–50 characters: letters, numbers, underscores, dots, or hyphens"
                     placeholder="Choose a username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
@@ -217,11 +274,13 @@ function AuthCardContent() {
                     className="block text-xs font-semibold text-[#e4e4e7]"
                   >
                     First Name
+                    <RequiredMark />
                   </label>
                   <input
                     id="su-first"
                     type="text"
                     required
+                    maxLength={100}
                     placeholder="Enter first name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
@@ -234,11 +293,13 @@ function AuthCardContent() {
                     className="block text-xs font-semibold text-[#e4e4e7]"
                   >
                     Last Name
+                    <RequiredMark />
                   </label>
                   <input
                     id="su-last"
                     type="text"
                     required
+                    maxLength={100}
                     placeholder="Enter last name"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
@@ -251,10 +312,13 @@ function AuthCardContent() {
                     className="block text-xs font-semibold text-[#e4e4e7]"
                   >
                     Surname
+                    <RequiredMark />
                   </label>
                   <input
                     id="su-surname"
                     type="text"
+                    required
+                    maxLength={100}
                     placeholder="Enter surname"
                     value={surname}
                     onChange={(e) => setSurname(e.target.value)}
@@ -276,11 +340,13 @@ function AuthCardContent() {
                     className="block text-xs font-semibold text-[#e4e4e7]"
                   >
                     Email
+                    <RequiredMark />
                   </label>
                   <input
                     id="su-email"
                     type="email"
                     required
+                    maxLength={100}
                     placeholder="you@example.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -294,10 +360,14 @@ function AuthCardContent() {
                       className="block text-xs font-semibold text-[#e4e4e7]"
                     >
                       Phone
+                      <RequiredMark />
                     </label>
                     <input
                       id="su-phone"
                       type="tel"
+                      required
+                      minLength={6}
+                      maxLength={30}
                       placeholder="+62 812-3456-7890"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
@@ -310,10 +380,14 @@ function AuthCardContent() {
                       className="block text-xs font-semibold text-[#e4e4e7]"
                     >
                       Country
+                      <RequiredMark />
                     </label>
                     <input
                       id="su-country"
                       type="text"
+                      required
+                      minLength={2}
+                      maxLength={50}
                       placeholder="Enter country"
                       value={country}
                       onChange={(e) => setCountry(e.target.value)}
@@ -333,6 +407,7 @@ function AuthCardContent() {
                 <div>
                   <span className="block text-xs font-semibold text-[#e4e4e7]">
                     Gender
+                    <RequiredMark />
                   </span>
                   <div className="mt-1 grid h-10 grid-cols-2 overflow-hidden rounded-lg border border-[#44444a] bg-[#202022]">
                     <button
@@ -365,10 +440,12 @@ function AuthCardContent() {
                     className="block text-xs font-semibold text-[#e4e4e7]"
                   >
                     Date of Birth
+                    <RequiredMark />
                   </label>
                   <input
                     id="su-dob"
                     type="date"
+                    required
                     value={dateOfBirth}
                     onChange={(e) => setDateOfBirth(e.target.value)}
                     className="mt-1 h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] px-3.5 text-sm text-white outline-none focus:border-[#8b95f6]"
@@ -389,13 +466,16 @@ function AuthCardContent() {
                     className="block text-xs font-semibold text-[#e4e4e7]"
                   >
                     Password
+                    <RequiredMark />
                   </label>
                   <div className="relative mt-1">
                     <input
                       id="su-password"
                       type={showPassword ? "text" : "password"}
                       required
-                      placeholder="Create a password"
+                      minLength={8}
+                      maxLength={128}
+                      placeholder="Create a strong password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       className="h-10 w-full rounded-lg border border-[#44444a] bg-[#202022] pr-10 pl-3.5 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
@@ -420,12 +500,15 @@ function AuthCardContent() {
                     className="block text-xs font-semibold text-[#e4e4e7]"
                   >
                     Confirm password
+                    <RequiredMark />
                   </label>
                   <div className="relative mt-1">
                     <input
                       id="su-confirm"
                       type={showConfirm ? "text" : "password"}
                       required
+                      minLength={8}
+                      maxLength={128}
                       placeholder="Re-enter your password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
@@ -446,15 +529,40 @@ function AuthCardContent() {
                   </div>
                 </div>
               </div>
+
+              {/* Password Requirement Visual Cues */}
+              <div className="mt-3 rounded-xl border border-[#3a3a3d] bg-[#202022] p-3">
+                <p className="text-[11px] font-semibold text-[#d4d4d8]">
+                  Password requirements:
+                </p>
+                <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {passwordRules.map((rule) => (
+                    <li
+                      key={rule.label}
+                      className={`flex items-center gap-1.5 text-[11px] ${
+                        rule.met ? "text-[#34d399]" : "text-[#a1a1aa]"
+                      }`}
+                    >
+                      {rule.met ? (
+                        <Check className="h-3.5 w-3.5 shrink-0 text-[#34d399]" />
+                      ) : (
+                        <Circle className="h-3 w-3 shrink-0 text-[#71717a]" />
+                      )}
+                      {rule.label}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
 
             {error && <p className="text-xs text-[#f87171]">{error}</p>}
 
             <button
               type="submit"
-              className="h-12 w-full cursor-pointer rounded-xl bg-[#ffd000] text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+              disabled={isSubmitting}
+              className="h-12 w-full cursor-pointer rounded-xl bg-[#ffd000] text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Create Account
+              {isSubmitting ? "Creating Account..." : "Create Account"}
             </button>
           </form>
         )}
@@ -466,7 +574,7 @@ function AuthCardContent() {
 export default function AuthPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-[#1e1e20] px-4 py-12">
-      <Suspense fallback={<div className="text-sm text-[#a1a1aa]">Loading…</div>}>
+      <Suspense fallback={<AuthSkeleton />}>
         <AuthCardContent />
       </Suspense>
     </main>

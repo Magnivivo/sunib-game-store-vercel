@@ -11,7 +11,7 @@ import { SunibLogo } from "./SunibLogo";
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isAuthenticated, searchQuery, setSearchQuery, logout } = useStore();
+  const { user, isAuthenticated, isHydrated, searchQuery, setSearchQuery, logout } = useStore();
   const [menuOpen, setMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -116,7 +116,9 @@ export function Navbar() {
           </button>
 
           <div className="relative" ref={menuRef}>
-            {isAuthenticated ? (
+            {!isHydrated ? (
+              <div className="h-9 w-24 animate-pulse rounded-full bg-[#2c2c30]" />
+            ) : isAuthenticated ? (
               <>
                 <button
                   type="button"
@@ -157,10 +159,10 @@ export function Navbar() {
                     <div className="my-1 border-t border-[#3a3a3d]" />
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         setMenuOpen(false);
-                        logout();
-                        router.push("/auth");
+                        await logout();
+                        router.replace("/auth");
                       }}
                       className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-[#f87171] transition-colors hover:bg-[#34343a]"
                     >

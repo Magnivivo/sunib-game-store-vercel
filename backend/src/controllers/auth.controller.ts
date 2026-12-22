@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { AuthMiddleware } from '../middlewares/auth.middleware.js';
 import { AuthService } from '../services/auth.service.js';
 import type {
   EmailVerificationRequestPayload,
@@ -34,6 +35,27 @@ export class AuthController {
       success: true,
       message: 'Login successful',
       data,
+    });
+  };
+
+  public logout = async (req: Request, res: Response): Promise<void> => {
+    const token = AuthMiddleware.extractBearerTokenFromRequest(req);
+    if (!token) {
+      throw new UnauthorizedError('Authentication required.');
+    }
+
+    this.authService.logout(token);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.clearCookie('token');
+    res.clearCookie('accessToken');
+    res.clearCookie('session');
+    res.clearCookie('connect.sid');
+
+    res.status(200).json({
+      success: true,
+      message: 'Logged out successfully.',
+      data: { loggedOut: true },
     });
   };
 

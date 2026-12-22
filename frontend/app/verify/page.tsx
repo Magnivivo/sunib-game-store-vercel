@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, MailCheck, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AuthGuard } from "@/components/AuthGuard";
+import { VerifySkeleton } from "@/components/PageSkeleton";
 import { SunibLogo } from "@/components/SunibLogo";
-import { ApiError, apiRequest, getAuthToken } from "@/lib/api";
+import { ApiError, backendApi, getAuthToken } from "@/lib/api";
 import { useStore } from "@/lib/store";
 
 const OTP_COOLDOWN_SECONDS = 180; // Matches BE strict 3-minute (180s) OTP expiry & rate limit
 
-export default function VerifyPage() {
+function VerifyPageContent() {
   const router = useRouter();
   const { user, verifyAccount } = useStore();
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
@@ -78,11 +80,8 @@ export default function VerifyPage() {
 
     setIsSubmitting(true);
     try {
-      if (token) {
-        await apiRequest<{ isVerified: boolean }>("/auth/verify-email", {
-          method: "POST",
-          body: JSON.stringify({ email: user.email, code }),
-        });
+      if (token && token !== "offline-preview-token") {
+        await backendApi.verifyEmail(user.email, code);
       }
       verifyAccount();
       router.push("/");
@@ -104,15 +103,8 @@ export default function VerifyPage() {
 
     const token = getAuthToken();
     try {
-      if (token) {
-        const res = await apiRequest<{
-          rateLimitSeconds: number;
-          cooldownSeconds: number;
-          expiresInSeconds: number;
-        }>("/auth/resend-verification", {
-          method: "POST",
-          body: JSON.stringify({ email: user.email }),
-        });
+      if (token && token !== "offline-preview-token") {
+        const res = await backendApi.resendVerification(user.email);
         setSecondsLeft(res.data?.cooldownSeconds ?? OTP_COOLDOWN_SECONDS);
       } else {
         setSecondsLeft(OTP_COOLDOWN_SECONDS);
@@ -256,5 +248,13 @@ export default function VerifyPage() {
         </form>
       </main>
     </div>
+  );
+}
+
+export default function VerifyPage() {
+  return (
+    <AuthGuard fallback={<VerifySkeleton />}>
+      <VerifyPageContent />
+    </AuthGuard>
   );
 }

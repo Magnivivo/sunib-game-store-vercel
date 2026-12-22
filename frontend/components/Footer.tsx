@@ -15,7 +15,7 @@ export function Footer() {
           href="/"
           className="font-medium text-[#d4d4d8] transition-colors hover:text-white"
         >
-          Catalog Console
+          Browse Store
         </Link>
       </div>
     </footer>
