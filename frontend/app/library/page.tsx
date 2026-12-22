@@ -8,7 +8,7 @@ import {
   MessageSquare,
   Search,
 } from "lucide-react";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { AuthGuard } from "@/components/AuthGuard";
 import { Footer } from "@/components/Footer";
 import { GameBannerArt } from "@/components/GameBannerArt";
@@ -21,7 +21,7 @@ import { useStore } from "@/lib/store";
 function LibraryContent() {
   const searchParams = useSearchParams();
   const initialGameId = searchParams.get("game") ?? "";
-  const { user, library, getGame, getPublisher, getGameReviews } = useStore();
+  const { user, library, getGame, getPublisher, getGameReviews, loadGameDetail } = useStore();
   const [filterText, setFilterText] = useState("");
   const [selectedId, setSelectedId] = useState<string>(initialGameId);
   const [launchMessage, setLaunchMessage] = useState("");
@@ -44,6 +44,14 @@ function LibraryContent() {
 
   const activeEntry =
     ownedEntries.find((x) => x.game.gameId === selectedId) ?? ownedEntries[0];
+
+  const activeGameId = activeEntry?.game.gameId ?? "";
+
+  useEffect(() => {
+    if (activeGameId) {
+      void loadGameDetail(activeGameId);
+    }
+  }, [activeGameId, loadGameDetail]);
 
   const activePublisher = activeEntry
     ? getPublisher(activeEntry.game.publisherId)

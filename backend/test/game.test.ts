@@ -25,6 +25,8 @@ describe('Module 2 & 3a: Storefront & Game Details (/api/games)', () => {
       expect(games[0]).toMatchObject({
         gameId: 'gm_01',
         title: 'Dota 2',
+        tags: ['Action'],
+        releaseDate: '2026-10-05',
         isFree: true,
         averageRating: 5,
       });

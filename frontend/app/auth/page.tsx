@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Circle, Eye, EyeOff, Globe } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { AuthSkeleton } from "@/components/PageSkeleton";
 import { SunibLogo } from "@/components/SunibLogo";
 import { validatePasswordComplexity } from "@/lib/format";
@@ -21,7 +21,8 @@ function AuthCardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "signup" ? "signup" : "login";
-  const { isHydrated, login, signUp } = useStore();
+  const { isHydrated, isAuthenticated, login, signUp } = useStore();
+  const redirectTargetRef = useRef<string | null>(null);
 
   const [tab, setTab] = useState<"login" | "signup">(initialTab);
   const [showPassword, setShowPassword] = useState(false);
@@ -46,7 +47,13 @@ function AuthCardContent() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  if (!isHydrated) {
+  useEffect(() => {
+    if (isHydrated && isAuthenticated && !redirectTargetRef.current) {
+      router.replace("/");
+    }
+  }, [isHydrated, isAuthenticated, router]);
+
+  if (!isHydrated || (isAuthenticated && !redirectTargetRef.current)) {
     return <AuthSkeleton />;
   }
 
@@ -60,10 +67,12 @@ function AuthCardContent() {
     }
     setError("");
     setIsSubmitting(true);
+    redirectTargetRef.current = "/";
     const res = await login(identifier, loginPassword);
     setIsSubmitting(false);
 
     if (!res.ok) {
+      redirectTargetRef.current = null;
       setError(res.error ?? "Invalid username/email or password.");
       return;
     }
@@ -84,6 +93,7 @@ function AuthCardContent() {
     }
     setError("");
     setIsSubmitting(true);
+    redirectTargetRef.current = "/verify";
     const res = await signUp({
       username: username.trim(),
       firstName: firstName.trim(),
@@ -100,6 +110,7 @@ function AuthCardContent() {
     setIsSubmitting(false);
 
     if (!res.ok) {
+      redirectTargetRef.current = null;
       setError(res.error ?? "Failed to create account.");
       return;
     }

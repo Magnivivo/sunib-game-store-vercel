@@ -959,15 +959,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (token && state.backendConnected) {
         try {
           const res = await backendApi.updateProfile(patch);
-          setState((prev) => ({
-            ...prev,
-            user: {
-              ...prev.user,
-              ...patch,
-              username: res.data.username || patch.username,
-              computedAge: res.data.computedAge,
-            },
-          }));
+          setState((prev) => {
+            const oldUsername = prev.user.username;
+            const nextUsername = res.data.username || patch.username;
+            return {
+              ...prev,
+              user: {
+                ...prev.user,
+                ...patch,
+                username: nextUsername,
+                computedAge: res.data.computedAge,
+              },
+              reviews:
+                oldUsername && oldUsername !== nextUsername
+                  ? prev.reviews.map((r) =>
+                      r.username === oldUsername
+                        ? { ...r, username: nextUsername }
+                        : r
+                    )
+                  : prev.reviews,
+            };
+          });
           return { ok: true, data: { computedAge: res.data.computedAge } };
         } catch (err) {
           if (err instanceof ApiError) {
@@ -977,10 +989,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      setState((prev) => ({
-        ...prev,
-        user: { ...prev.user, ...patch, computedAge: undefined },
-      }));
+      setState((prev) => {
+        const oldUsername = prev.user.username;
+        const nextUsername = patch.username;
+        return {
+          ...prev,
+          user: { ...prev.user, ...patch, computedAge: undefined },
+          reviews:
+            oldUsername && oldUsername !== nextUsername
+              ? prev.reviews.map((r) =>
+                  r.username === oldUsername
+                    ? { ...r, username: nextUsername }
+                    : r
+                )
+              : prev.reviews,
+        };
+      });
       return { ok: true };
     };
 

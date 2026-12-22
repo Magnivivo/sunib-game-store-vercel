@@ -297,6 +297,7 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
   );
 
   const isMultiGame = lineItems.length > 1;
+  const isFreeCheckout = totals.totalAmount === 0;
   const cardDigits = cardNumber.replace(/\D/g, "");
   const detectedBrand =
     cardDigits.length >= 2 ? detectCardBrand(cardDigits) : null;
@@ -305,9 +306,14 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
     e.preventDefault();
     setErrorMessage("");
 
+    let effectiveMethod: PaymentMethod = paymentMethod;
     let paymentDetails: PaymentDetails;
 
-    if (paymentMethod === "credit_card") {
+    if (isFreeCheckout) {
+      // Free games do not require payment card details; BE maps price === 0 to 'Klaim Gratis'.
+      effectiveMethod = "e_wallet";
+      paymentDetails = { provider: "QRIS" };
+    } else if (paymentMethod === "credit_card") {
       const cleanName = cardholderName.trim();
       if (cleanName.length < 2) {
         setErrorMessage("Please enter a valid cardholder name.");
@@ -350,7 +356,7 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
     const snapshot = [...purchasableGames];
     const result = await purchaseGames(
       snapshot.map((g) => g.gameId),
-      paymentMethod,
+      effectiveMethod,
       paymentDetails
     );
     setIsSubmitting(false);
@@ -520,191 +526,203 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
             className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7"
           >
             <h2 className="text-xl font-bold text-white sm:text-2xl">
-              Select Payment Method
+              {isFreeCheckout ? "Free License Claim" : "Select Payment Method"}
             </h2>
             <p className="mt-1 text-sm text-[#a1a1aa]">
-              Choose a payment option to unlock your digital{" "}
-              {isMultiGame ? "licenses" : "license"} immediately.
+              {isFreeCheckout
+                ? "No payment card or e-wallet is required. Confirm below to add this free digital license directly to your library."
+                : `Choose a payment option to unlock your digital ${isMultiGame ? "licenses" : "license"} immediately.`}
             </p>
 
-            {/* Radio Cards */}
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setPaymentMethod("credit_card");
-                  setErrorMessage("");
-                }}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
-                  paymentMethod === "credit_card"
-                    ? "border-[#8b95f6] bg-[#2a2d43]"
-                    : "border-[#3f3f46] bg-[#202022] hover:border-[#60606b]"
-                }`}
-              >
-                <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                    paymentMethod === "credit_card"
-                      ? "border-[#8b95f6]"
-                      : "border-[#71717a]"
-                  }`}
-                >
-                  {paymentMethod === "credit_card" && (
-                    <span className="h-2 w-2 rounded-full bg-[#9aa3ff]" />
-                  )}
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-white">Credit Card</p>
-                  <p className="text-xs text-[#a1a1aa]">Visa, Mastercard</p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setPaymentMethod("e_wallet");
-                  setErrorMessage("");
-                }}
-                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
-                  paymentMethod === "e_wallet"
-                    ? "border-[#8b95f6] bg-[#2a2d43]"
-                    : "border-[#3f3f46] bg-[#202022] hover:border-[#60606b]"
-                }`}
-              >
-                <span
-                  className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
-                    paymentMethod === "e_wallet"
-                      ? "border-[#8b95f6]"
-                      : "border-[#71717a]"
-                  }`}
-                >
-                  {paymentMethod === "e_wallet" && (
-                    <span className="h-2 w-2 rounded-full bg-[#9aa3ff]" />
-                  )}
-                </span>
-                <div>
-                  <p className="text-sm font-bold text-white">E-Wallet</p>
-                  <p className="text-xs text-[#a1a1aa]">GoPay, OVO, QRIS</p>
-                </div>
-              </button>
-            </div>
-
-            {paymentMethod === "credit_card" ? (
-              <div className="mt-6 space-y-4">
-                <div>
-                  <label
-                    htmlFor="cardholder"
-                    className="block text-xs font-semibold text-[#e4e4e7]"
-                  >
-                    Cardholder Name <span className="text-[#f87171]">*</span>
-                  </label>
-                  <input
-                    id="cardholder"
-                    type="text"
-                    autoComplete="cc-name"
-                    required
-                    placeholder="Name on card"
-                    value={cardholderName}
-                    onChange={(e) => setCardholderName(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="cardnumber"
-                      className="block text-xs font-semibold text-[#e4e4e7]"
-                    >
-                      Card Number <span className="text-[#f87171]">*</span>
-                    </label>
-                    {detectedBrand && (
-                      <span className="text-xs font-semibold text-[#a5adff]">
-                        {detectedBrand}
-                      </span>
-                    )}
-                  </div>
-                  <input
-                    id="cardnumber"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="cc-number"
-                    required
-                    placeholder="4242 4242 4242 4242"
-                    value={cardNumber}
-                    onChange={(e) =>
-                      setCardNumber(formatCardNumberDisplay(e.target.value))
-                    }
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 font-mono text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="cardexpiry"
-                      className="block text-xs font-semibold text-[#e4e4e7]"
-                    >
-                      Expiry Date (MM/YY) <span className="text-[#f87171]">*</span>
-                    </label>
-                    <input
-                      id="cardexpiry"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="cc-exp"
-                      required
-                      placeholder="MM/YY"
-                      maxLength={5}
-                      value={cardExpiry}
-                      onChange={(e) =>
-                        setCardExpiry(formatExpiryDisplay(e.target.value))
-                      }
-                      className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 font-mono text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="cardcvv"
-                      className="block text-xs font-semibold text-[#e4e4e7]"
-                    >
-                      CVV / CVC <span className="text-[#f87171]">*</span>
-                    </label>
-                    <input
-                      id="cardcvv"
-                      type="password"
-                      inputMode="numeric"
-                      autoComplete="cc-csc"
-                      required
-                      placeholder="123"
-                      maxLength={4}
-                      value={cardCvv}
-                      onChange={(e) =>
-                        setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))
-                      }
-                      className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 font-mono text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
-                    />
-                  </div>
-                </div>
+            {isFreeCheckout ? (
+              <div className="mt-6 rounded-xl border border-[#1f6b56] bg-[#143d32]/60 p-4 text-sm text-[#6ee7b7]">
+                <p className="font-bold text-white">Klaim Gratis (Rp 0)</p>
+                <p className="mt-1 text-xs text-[#a7f3d0]">
+                  Instant delivery to @{user.username}&apos;s library with zero tax and zero platform fee.
+                </p>
               </div>
             ) : (
-              <div className="mt-6">
-                <p className="text-xs font-semibold text-[#e4e4e7]">
-                  Choose E-Wallet Provider
-                </p>
-                <div className="mt-2.5 grid grid-cols-3 gap-3">
-                  {(["GoPay", "OVO", "QRIS"] as const).map((provider) => (
-                    <button
-                      key={provider}
-                      type="button"
-                      onClick={() => setWalletProvider(provider)}
-                      className={`cursor-pointer rounded-xl border py-3 text-sm font-semibold transition-colors ${
-                        walletProvider === provider
-                          ? "border-[#8b95f6] bg-[#2a2d43] text-white"
-                          : "border-[#3f3f46] bg-[#202022] text-[#a1a1aa] hover:text-white"
+              <>
+                {/* Radio Cards */}
+                <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentMethod("credit_card");
+                      setErrorMessage("");
+                    }}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
+                      paymentMethod === "credit_card"
+                        ? "border-[#8b95f6] bg-[#2a2d43]"
+                        : "border-[#3f3f46] bg-[#202022] hover:border-[#60606b]"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                        paymentMethod === "credit_card"
+                          ? "border-[#8b95f6]"
+                          : "border-[#71717a]"
                       }`}
                     >
-                      {provider}
-                    </button>
-                  ))}
+                      {paymentMethod === "credit_card" && (
+                        <span className="h-2 w-2 rounded-full bg-[#9aa3ff]" />
+                      )}
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-white">Credit Card</p>
+                      <p className="text-xs text-[#a1a1aa]">Visa, Mastercard</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPaymentMethod("e_wallet");
+                      setErrorMessage("");
+                    }}
+                    className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
+                      paymentMethod === "e_wallet"
+                        ? "border-[#8b95f6] bg-[#2a2d43]"
+                        : "border-[#3f3f46] bg-[#202022] hover:border-[#60606b]"
+                    }`}
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                        paymentMethod === "e_wallet"
+                          ? "border-[#8b95f6]"
+                          : "border-[#71717a]"
+                      }`}
+                    >
+                      {paymentMethod === "e_wallet" && (
+                        <span className="h-2 w-2 rounded-full bg-[#9aa3ff]" />
+                      )}
+                    </span>
+                    <div>
+                      <p className="text-sm font-bold text-white">E-Wallet</p>
+                      <p className="text-xs text-[#a1a1aa]">GoPay, OVO, QRIS</p>
+                    </div>
+                  </button>
                 </div>
-              </div>
+
+                {paymentMethod === "credit_card" ? (
+                  <div className="mt-6 space-y-4">
+                    <div>
+                      <label
+                        htmlFor="cardholder"
+                        className="block text-xs font-semibold text-[#e4e4e7]"
+                      >
+                        Cardholder Name <span className="text-[#f87171]">*</span>
+                      </label>
+                      <input
+                        id="cardholder"
+                        type="text"
+                        autoComplete="cc-name"
+                        required
+                        placeholder="Name on card"
+                        value={cardholderName}
+                        onChange={(e) => setCardholderName(e.target.value)}
+                        className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <label
+                          htmlFor="cardnumber"
+                          className="block text-xs font-semibold text-[#e4e4e7]"
+                        >
+                          Card Number <span className="text-[#f87171]">*</span>
+                        </label>
+                        {detectedBrand && (
+                          <span className="text-xs font-semibold text-[#a5adff]">
+                            {detectedBrand}
+                          </span>
+                        )}
+                      </div>
+                      <input
+                        id="cardnumber"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="cc-number"
+                        required
+                        placeholder="4242 4242 4242 4242"
+                        value={cardNumber}
+                        onChange={(e) =>
+                          setCardNumber(formatCardNumberDisplay(e.target.value))
+                        }
+                        className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 font-mono text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label
+                          htmlFor="cardexpiry"
+                          className="block text-xs font-semibold text-[#e4e4e7]"
+                        >
+                          Expiry Date (MM/YY) <span className="text-[#f87171]">*</span>
+                        </label>
+                        <input
+                          id="cardexpiry"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="cc-exp"
+                          required
+                          placeholder="MM/YY"
+                          maxLength={5}
+                          value={cardExpiry}
+                          onChange={(e) =>
+                            setCardExpiry(formatExpiryDisplay(e.target.value))
+                          }
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 font-mono text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="cardcvv"
+                          className="block text-xs font-semibold text-[#e4e4e7]"
+                        >
+                          CVV / CVC <span className="text-[#f87171]">*</span>
+                        </label>
+                        <input
+                          id="cardcvv"
+                          type="password"
+                          inputMode="numeric"
+                          autoComplete="cc-csc"
+                          required
+                          placeholder="123"
+                          maxLength={4}
+                          value={cardCvv}
+                          onChange={(e) =>
+                            setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))
+                          }
+                          className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 font-mono text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-6">
+                    <p className="text-xs font-semibold text-[#e4e4e7]">
+                      Choose E-Wallet Provider
+                    </p>
+                    <div className="mt-2.5 grid grid-cols-3 gap-3">
+                      {(["GoPay", "OVO", "QRIS"] as const).map((provider) => (
+                        <button
+                          key={provider}
+                          type="button"
+                          onClick={() => setWalletProvider(provider)}
+                          className={`cursor-pointer rounded-xl border py-3 text-sm font-semibold transition-colors ${
+                            walletProvider === provider
+                              ? "border-[#8b95f6] bg-[#2a2d43] text-white"
+                              : "border-[#3f3f46] bg-[#202022] text-[#a1a1aa] hover:text-white"
+                          }`}
+                        >
+                          {provider}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             {errorMessage && (

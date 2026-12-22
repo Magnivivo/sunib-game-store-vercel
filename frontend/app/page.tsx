@@ -33,7 +33,14 @@ export default function StorefrontPage() {
     : undefined;
 
   const categories = useMemo(
-    () => Array.from(new Set(games.map((g) => g.category))).sort(),
+    () =>
+      Array.from(
+        new Set(
+          games
+            .flatMap((g) => [g.category, ...(g.tags ?? [])])
+            .filter(Boolean)
+        )
+      ).sort(),
     [games]
   );
 
@@ -51,7 +58,10 @@ export default function StorefrontPage() {
 
       const matchesCategory =
         selectedCategory === "All" ||
-        game.category.toLowerCase() === selectedCategory.toLowerCase();
+        game.category.toLowerCase() === selectedCategory.toLowerCase() ||
+        (game.tags ?? []).some(
+          (tag) => tag.toLowerCase() === selectedCategory.toLowerCase()
+        );
 
       const matchesPrice =
         priceFilter === "all" ||

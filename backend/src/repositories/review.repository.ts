@@ -33,6 +33,17 @@ export class ReviewRepository {
     return result.rows;
   }
 
+  public async isGameOwnedByUser(userId: string, gameId: string): Promise<boolean> {
+    const sql = `
+      SELECT 1
+      FROM game_library
+      WHERE user_id = $1 AND game_id = $2
+      LIMIT 1
+    `;
+    const result = await this.db.query(sql, [userId, gameId]);
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
   public async hasUserReviewedGame(gameId: string, userId: string): Promise<boolean> {
     const sql = `
       SELECT 1

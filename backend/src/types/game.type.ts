@@ -38,6 +38,8 @@ export interface GameListItem {
   title: string;
   shortDescription: string;
   category: string;
+  tags: string[];
+  releaseDate: string;
   price: number;
   discountPercent: number;
   isFree: boolean;
@@ -67,6 +69,7 @@ export interface GameDetailResponse {
   title: string;
   category: string;
   tags: string[];
+  releaseDate: string;
   licenseType: string;
   description: string;
   price: number;
@@ -93,6 +96,8 @@ export interface GameListDbRow {
   title: string;
   short_description: string;
   category: string;
+  tags: string[];
+  release_date: string;
   price: number;
   discount_percent: number;
   average_rating: number;
@@ -125,6 +130,7 @@ export interface GameDetailDbRow {
   title: string;
   category: string;
   tags: string[];
+  release_date: string;
   license_type: string;
   description: string;
   price: number;

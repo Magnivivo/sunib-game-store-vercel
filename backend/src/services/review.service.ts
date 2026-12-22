@@ -55,6 +55,11 @@ export class ReviewService {
       throw new NotFoundError('Game not found.');
     }
 
+    const ownsGame = await this.reviewRepository.isGameOwnedByUser(userId, gameId);
+    if (!ownsGame) {
+      throw new ForbiddenError('You must own this game in your library before posting a review.');
+    }
+
     const alreadyReviewed = await this.reviewRepository.hasUserReviewedGame(gameId, userId);
     if (alreadyReviewed) {
       throw new ConflictError('You have already reviewed this game.');

@@ -141,7 +141,7 @@ export async function apiRequest<T>(
   if (
     typeof parsedBody !== "object" ||
     parsedBody === null ||
-    !("data" in parsedBody)
+    (parsedBody as { success?: unknown }).success !== true
   ) {
     throw new ApiError("Unexpected response format from server.", response.status);
   }
@@ -180,6 +180,8 @@ export interface BackendGameListItem {
   title: string;
   shortDescription: string;
   category: string;
+  tags?: string[];
+  releaseDate?: string;
   price: number;
   discountPercent?: number;
   isFree: boolean;
@@ -217,6 +219,7 @@ export interface BackendGameDetail {
   title: string;
   category: string;
   tags: string[];
+  releaseDate?: string;
   licenseType: string;
   description: string;
   price: number;
@@ -394,7 +397,7 @@ export function parseBackendGameList(
         item.shortDescription ||
         item.title,
       category: item.category,
-      tags: prev?.tags ?? [item.category],
+      tags: item.tags?.length ? item.tags : prev?.tags ?? [item.category],
       licenseType:
         (isFeatured && featuredGame?.licenseType) ||
         prev?.licenseType ||
@@ -402,7 +405,7 @@ export function parseBackendGameList(
       publisherId: item.publisher.publisherId,
       price: Number(item.price) || 0,
       discountPercent: Number(item.discountPercent ?? (isFeatured ? featuredGame?.discountPercent : undefined) ?? prev?.discountPercent ?? 0),
-      releaseDate: prev?.releaseDate,
+      releaseDate: item.releaseDate ?? prev?.releaseDate,
       averageRating: Number(item.averageRating) || 0,
       reviewCount: Number(item.reviewCount) || 0,
       thumbnailUrl: item.thumbnailUrl || prev?.thumbnailUrl,
@@ -433,7 +436,7 @@ export function parseBackendGameDetail(
     publisherId: detail.publisher.publisherId,
     price: Number(detail.price) || 0,
     discountPercent: Number(detail.discountPercent ?? prev?.discountPercent ?? 0),
-    releaseDate: prev?.releaseDate,
+    releaseDate: detail.releaseDate ?? prev?.releaseDate,
     averageRating: Number(detail.averageRating) || 0,
     reviewCount: Number(detail.reviewCount) || 0,
     thumbnailUrl: detail.thumbnailUrl || prev?.thumbnailUrl,
@@ -647,7 +650,7 @@ export const backendApi = {
       }
     ),
   deleteReview: (gameId: string, reviewId: string) =>
-    apiRequest<{ reviewId: string }>(
+    apiRequest<void>(
       `/games/${encodeURIComponent(gameId)}/reviews/${encodeURIComponent(reviewId)}`,
       {
         method: "DELETE",
@@ -679,7 +682,7 @@ export const backendApi = {
       body: JSON.stringify({ gameId }),
     }),
   removeWishlist: (gameId: string) =>
-    apiRequest<{ gameId: string }>(`/wishlist/${encodeURIComponent(gameId)}`, {
+    apiRequest<void>(`/wishlist/${encodeURIComponent(gameId)}`, {
       method: "DELETE",
     }),
 

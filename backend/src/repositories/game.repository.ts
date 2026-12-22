@@ -86,6 +86,16 @@ export class GameRepository {
           ),
           'Uncategorized'
         ) AS category,
+        COALESCE(
+          (
+            SELECT ARRAY_AGG(c.category_name ORDER BY c.category_name ASC)
+            FROM game_category gc
+            JOIN category c ON c.category_id = gc.category_id
+            WHERE gc.game_id = g.game_id
+          ),
+          ARRAY[]::varchar[]
+        ) AS tags,
+        TO_CHAR(g.release_date, 'YYYY-MM-DD') AS release_date,
         g.game_price::float AS price,
         COALESCE(
           (
@@ -251,6 +261,7 @@ export class GameRepository {
           ),
           ARRAY[]::varchar[]
         ) AS tags,
+        TO_CHAR(g.release_date, 'YYYY-MM-DD') AS release_date,
         'PC DIGITAL LICENSE'::varchar AS license_type,
         g.game_desc AS description,
         g.game_price::float AS price,

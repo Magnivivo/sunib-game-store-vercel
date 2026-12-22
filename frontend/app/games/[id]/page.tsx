@@ -48,6 +48,7 @@ function GameDetailContent() {
   } = useStore();
 
   useEffect(() => {
+    setSelectedImageUrl(null);
     if (isHydrated && gameId) {
       void loadGameDetail(gameId);
     }
