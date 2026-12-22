@@ -189,13 +189,19 @@ interface StoreContextValue extends StoreState {
     >
   ) => Promise<ActionResult<{ computedAge?: number }>>;
   verifyAccount: () => void;
-  login: (identifier: string, password: string) => Promise<ActionResult>;
+  login: (
+    identifier: string,
+    password: string
+  ) => Promise<ActionResult<{ requiresVerification: boolean }>>;
   signUp: (data: SignUpFormInput) => Promise<ActionResult>;
   logout: () => Promise<void>;
 }
 
 const STORAGE_KEY = "sunib_game_store_state_v3";
-const LEGACY_STORAGE_KEYS = ["sunib_game_store_state_v1", "sunib_game_store_state_v2"];
+const LEGACY_STORAGE_KEYS = [
+  "sunib_game_store_state_v1",
+  "sunib_game_store_state_v2",
+];
 
 const DEFAULT_STATE: StoreState = {
   isAuthenticated: false,
@@ -209,6 +215,9 @@ const DEFAULT_STATE: StoreState = {
   orders: [],
   searchQuery: "",
 };
+
+const EMPTY_REVIEWS: Review[] = [];
+const EMPTY_RATING = { average: 0, count: 0 };
 
 function isNetworkError(error: unknown): boolean {
   return !(error instanceof ApiError);
@@ -240,7 +249,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let active = true;
 
     async function hydrate() {
-      // Remove any legacy pre-auth localStorage keys to avoid stale sessions.
       try {
         for (const key of LEGACY_STORAGE_KEYS) {
           window.localStorage.removeItem(key);
@@ -253,18 +261,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       let nextPublishers = SEED_PUBLISHERS;
       let backendConnected = false;
 
-      // 1. Load public catalog from BE JSON (with graceful offline fallback)
+      // 1. Load public catalog + Neon image assets via dedicated GET /api/images endpoints
       try {
-        const [gamesRes, publishersRes, featuredRes] = await Promise.all([
-          backendApi.getGames(),
-          backendApi.getPublishers(),
-          backendApi.getFeaturedGame().catch(() => null),
-        ]);
+        const [gamesRes, publishersRes, featuredRes, gameImagesRes, promoImagesRes] =
+          await Promise.all([
+            backendApi.getGames(),
+            backendApi.getPublishers(),
+            backendApi.getFeaturedGame().catch(() => null),
+            backendApi.getAllGameImages().catch(() => null),
+            backendApi.getPromoImages().catch(() => null),
+          ]);
+
+        const gameImageMap = new Map(
+          (gameImagesRes?.data ?? []).map((entry) => [entry.gameId, entry])
+        );
+        const promoImageByGameId = new Map(
+          (promoImagesRes?.data ?? [])
+            .filter((p) => Boolean(p.gameId))
+            .map((p) => [p.gameId as string, p])
+        );
+
         nextGames = parseBackendGameList(
           gamesRes.data,
           featuredRes?.data ?? null,
           SEED_GAMES
-        );
+        ).map((game) => {
+          const imgEntry = gameImageMap.get(game.gameId);
+          const promoEntry = promoImageByGameId.get(game.gameId);
+          return {
+            ...game,
+            thumbnailUrl: imgEntry?.thumbnailUrl ?? game.thumbnailUrl,
+            images: imgEntry?.images ?? game.images,
+            promoImageUrl: promoEntry?.promoImageUrl ?? game.promoImageUrl,
+            discountPercent: promoEntry?.discountPercent ?? game.discountPercent,
+          };
+        });
+
         nextPublishers = parseBackendPublisherList(
           publishersRes.data,
           SEED_PUBLISHERS
@@ -292,7 +324,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           nextWishlist = authData.wishlist;
           nextOrders = authData.orders;
         } catch {
-          // Token expired, revoked after logout, or invalid -> enforce logged-out state
+          // Session was deleted on logout or expired -> purge token immediately
           clearAuthToken();
           isAuthenticated = false;
           nextUser = EMPTY_USER;
@@ -301,7 +333,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           nextOrders = [];
         }
       } else if (token && !backendConnected) {
-        // Offline preview fallback only if user explicitly logged in via offline mode
         try {
           const saved = window.localStorage.getItem(STORAGE_KEY);
           if (saved) {
@@ -384,17 +415,97 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     state.orders,
   ]);
 
+  // O(1) indexed lookup structures (recomputed only when their own slice changes)
+  const gameMap = useMemo(
+    () => new Map(state.games.map((g) => [g.gameId, g])),
+    [state.games]
+  );
+
+  const publisherMap = useMemo(
+    () => new Map(state.publishers.map((p) => [p.publisherId, p])),
+    [state.publishers]
+  );
+
+  const ownedSet = useMemo(
+    () =>
+      state.isAuthenticated
+        ? new Set(state.library.map((item) => item.gameId))
+        : new Set<string>(),
+    [state.isAuthenticated, state.library]
+  );
+
+  const wishlistSet = useMemo(
+    () =>
+      state.isAuthenticated
+        ? new Set(state.wishlist.map((item) => item.gameId))
+        : new Set<string>(),
+    [state.isAuthenticated, state.wishlist]
+  );
+
+  const reviewsByGameMap = useMemo(() => {
+    const map = new Map<string, Review[]>();
+    for (const review of state.reviews) {
+      const bucket = map.get(review.gameId);
+      if (bucket) {
+        bucket.push(review);
+      } else {
+        map.set(review.gameId, [review]);
+      }
+    }
+    for (const bucket of map.values()) {
+      bucket.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+    }
+    return map;
+  }, [state.reviews]);
+
+  const ratingByGameMap = useMemo(() => {
+    const map = new Map<string, { average: number; count: number }>();
+    for (const [gid, list] of reviewsByGameMap.entries()) {
+      let sum = 0;
+      for (const r of list) sum += r.rating;
+      map.set(gid, {
+        average: Math.round((sum / list.length) * 10) / 10,
+        count: list.length,
+      });
+    }
+    for (const game of state.games) {
+      if (
+        !map.has(game.gameId) &&
+        typeof game.averageRating === "number" &&
+        (game.reviewCount ?? 0) > 0
+      ) {
+        map.set(game.gameId, {
+          average: Math.round(game.averageRating * 10) / 10,
+          count: game.reviewCount ?? 0,
+        });
+      }
+    }
+    return map;
+  }, [reviewsByGameMap, state.games]);
+
+  const setSearchQuery = useCallback((searchQuery: string) => {
+    setState((prev) =>
+      prev.searchQuery === searchQuery ? prev : { ...prev, searchQuery }
+    );
+  }, []);
+
   const loadGameDetail = useCallback(async (gameId: string) => {
     if (!gameId) return;
     try {
-      const [detailRes, reviewsRes] = await Promise.all([
+      const [detailRes, reviewsRes, imagesRes] = await Promise.all([
         backendApi.getGameDetail(gameId),
         backendApi.getGameReviews(gameId).catch(() => null),
+        backendApi.getGameImages(gameId).catch(() => null),
       ]);
 
       setState((prev) => {
         const existingGame = prev.games.find((g) => g.gameId === gameId);
-        const parsedGame = parseBackendGameDetail(detailRes.data, existingGame);
+        const parsedBase = parseBackendGameDetail(detailRes.data, existingGame);
+        const parsedGame: Game = {
+          ...parsedBase,
+          thumbnailUrl: imagesRes?.data.thumbnailUrl ?? parsedBase.thumbnailUrl,
+          images: imagesRes?.data.images ?? parsedBase.images,
+        };
         const nextGames = existingGame
           ? prev.games.map((g) => (g.gameId === gameId ? parsedGame : g))
           : [...prev.games, parsedGame];
@@ -408,7 +519,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ];
         }
 
-        // Keep publisher summary updated if not already present
         const pubSummary = detailRes.data.publisher;
         const pubExists = prev.publishers.some(
           (p) => p.publisherId === pubSummary.publisherId
@@ -444,15 +554,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const loadPublisherDetail = useCallback(async (publisherId: string) => {
     if (!publisherId) return;
     try {
-      const detailRes = await backendApi.getPublisherDetail(publisherId);
+      const [detailRes, imagesRes] = await Promise.all([
+        backendApi.getPublisherDetail(publisherId),
+        backendApi.getPublisherImages(publisherId).catch(() => null),
+      ]);
       setState((prev) => {
         const existingPub = prev.publishers.find(
           (p) => p.publisherId === publisherId
         );
-        const parsedPub = parseBackendPublisherDetail(
+        const parsedBase = parseBackendPublisherDetail(
           detailRes.data,
           existingPub
         );
+        const parsedPub: Publisher = {
+          ...parsedBase,
+          logoUrl: imagesRes?.data.logoUrl ?? parsedBase.logoUrl,
+          bannerUrl: imagesRes?.data.bannerUrl ?? parsedBase.bannerUrl,
+        };
         const nextPublishers = existingPub
           ? prev.publishers.map((p) =>
               p.publisherId === publisherId ? parsedPub : p
@@ -471,56 +589,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<StoreContextValue>(() => {
-    const getPublisher = (publisherId: string) =>
-      state.publishers.find((p) => p.publisherId === publisherId);
-
-    const getGame = (gameId: string) =>
-      state.games.find((g) => g.gameId === gameId);
-
+    const getPublisher = (publisherId: string) => publisherMap.get(publisherId);
+    const getGame = (gameId: string) => gameMap.get(gameId);
     const getGameReviews = (gameId: string) =>
-      state.reviews
-        .filter((r) => r.gameId === gameId)
-        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-
-    const getGameRating = (gameId: string) => {
-      const list = state.reviews.filter((r) => r.gameId === gameId);
-      if (list.length > 0) {
-        const sum = list.reduce((acc, r) => acc + r.rating, 0);
-        return {
-          average: Math.round((sum / list.length) * 10) / 10,
-          count: list.length,
-        };
-      }
-      const game = state.games.find((g) => g.gameId === gameId);
-      if (game && typeof game.averageRating === "number" && (game.reviewCount ?? 0) > 0) {
-        return {
-          average: Math.round(game.averageRating * 10) / 10,
-          count: game.reviewCount ?? 0,
-        };
-      }
-      return { average: 0, count: 0 };
-    };
-
-    const isOwned = (gameId: string) =>
-      state.isAuthenticated &&
-      state.library.some((item) => item.gameId === gameId);
-
-    const isWishlisted = (gameId: string) =>
-      state.isAuthenticated &&
-      state.wishlist.some((item) => item.gameId === gameId);
-
-    const setSearchQuery = (searchQuery: string) =>
-      setState((prev) => ({ ...prev, searchQuery }));
+      reviewsByGameMap.get(gameId) ?? EMPTY_REVIEWS;
+    const getGameRating = (gameId: string) =>
+      ratingByGameMap.get(gameId) ?? EMPTY_RATING;
+    const isOwned = (gameId: string) => ownedSet.has(gameId);
+    const isWishlisted = (gameId: string) => wishlistSet.has(gameId);
 
     const toggleWishlist = async (gameId: string): Promise<ActionResult> => {
       if (!state.isAuthenticated) {
         return { ok: false, error: "Please log in to manage your wishlist." };
       }
-      if (state.library.some((l) => l.gameId === gameId)) {
+      if (ownedSet.has(gameId)) {
         return { ok: false, error: "This game is already in your library." };
       }
 
-      const exists = state.wishlist.some((w) => w.gameId === gameId);
+      const exists = wishlistSet.has(gameId);
       const token = getAuthToken();
 
       if (token && state.backendConnected) {
@@ -593,13 +679,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       paymentMethod: PaymentMethod,
       offset = 0
     ): OrderItem | null => {
-      const game = state.games.find((g) => g.gameId === gameId);
-      if (!game) return null;
-      if (state.library.some((l) => l.gameId === gameId)) return null;
+      const game = gameMap.get(gameId);
+      if (!game || ownedSet.has(gameId)) return null;
 
-      const publisher = state.publishers.find(
-        (p) => p.publisherId === game.publisherId
-      );
+      const publisher = publisherMap.get(game.publisherId);
       const pricing = calculateCheckoutPricing(
         game.price,
         game.discountPercent ?? 0
@@ -633,9 +716,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: "Please log in to complete checkout." };
       }
 
-      const uniqueIds = Array.from(new Set(gameIds.filter(Boolean)));
-      const unownedIds = uniqueIds.filter(
-        (id) => !state.library.some((l) => l.gameId === id)
+      const unownedIds = Array.from(new Set(gameIds.filter(Boolean))).filter(
+        (id) => !ownedSet.has(id)
       );
 
       if (unownedIds.length === 0) {
@@ -647,7 +729,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
       const token = getAuthToken();
       const createdOrders: OrderItem[] = [];
-      const purchasedGameIds: string[] = [];
+      const purchasedGameIds = new Set<string>();
 
       if (token && state.backendConnected) {
         try {
@@ -657,24 +739,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               paymentMethod,
               paymentDetails
             );
-            const game = state.games.find((g) => g.gameId === gameId);
-            const pub = game
-              ? state.publishers.find((p) => p.publisherId === game.publisherId)
-              : undefined;
+            const game = gameMap.get(gameId);
+            const pub = game ? publisherMap.get(game.publisherId) : undefined;
             createdOrders.push({
               orderId: res.data.orderId,
               gameId: res.data.gameId,
               gameTitle: res.data.gameTitle,
               publisherName: pub?.name ?? "Studio Partner",
+              thumbnailUrl: game?.thumbnailUrl,
               amountPaid: Number(res.data.amountPaid) || 0,
               paymentMethod: res.data.paymentMethod,
               status: res.data.paymentStatus,
               purchasedAt: res.data.purchasedAt,
             });
-            purchasedGameIds.push(gameId);
+            purchasedGameIds.add(gameId);
           }
 
-          // Refresh library, wishlist & order history from BE for 100% consistency
           const [libraryRes, wishlistRes, ordersRes] = await Promise.all([
             backendApi.getLibrary().catch(() => null),
             backendApi.getWishlist().catch(() => null),
@@ -695,19 +775,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 ],
             wishlist: wishlistRes
               ? parseBackendWishlist(wishlistRes.data)
-              : prev.wishlist.filter((w) => !purchasedGameIds.includes(w.gameId)),
-              orders: ordersRes
-                ? parseBackendOrders(ordersRes.data)
-                : [...prev.orders, ...createdOrders].sort(
-                    (a, b) =>
-                      a.purchasedAt.localeCompare(b.purchasedAt) ||
-                      a.orderId.localeCompare(b.orderId)
-                  ),
+              : prev.wishlist.filter((w) => !purchasedGameIds.has(w.gameId)),
+            orders: ordersRes
+              ? parseBackendOrders(ordersRes.data)
+              : [...prev.orders, ...createdOrders].sort(
+                  (a, b) =>
+                    a.purchasedAt.localeCompare(b.purchasedAt) ||
+                    a.orderId.localeCompare(b.orderId)
+                ),
           }));
 
           return { ok: true, data: createdOrders };
         } catch (err) {
-          // If some games succeeded before an error, sync the successful ones
           if (createdOrders.length > 0) {
             setState((prev) => ({
               ...prev,
@@ -720,13 +799,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                 ...prev.library,
               ],
               wishlist: prev.wishlist.filter(
-                (w) => !purchasedGameIds.includes(w.gameId)
+                (w) => !purchasedGameIds.has(w.gameId)
               ),
               orders: [...prev.orders, ...createdOrders].sort(
-          (a, b) =>
-            a.purchasedAt.localeCompare(b.purchasedAt) ||
-            a.orderId.localeCompare(b.orderId)
-        ),
+                (a, b) =>
+                  a.purchasedAt.localeCompare(b.purchasedAt) ||
+                  a.orderId.localeCompare(b.orderId)
+              ),
             }));
           }
           if (err instanceof ApiError) {
@@ -736,12 +815,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      // Offline fallback mode
       unownedIds.forEach((gameId, idx) => {
         const order = purchaseSingleOffline(gameId, paymentMethod, idx);
         if (order) {
           createdOrders.push(order);
-          purchasedGameIds.push(gameId);
+          purchasedGameIds.add(gameId);
         }
       });
 
@@ -759,9 +837,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           })),
           ...prev.library,
         ],
-        wishlist: prev.wishlist.filter(
-          (w) => !purchasedGameIds.includes(w.gameId)
-        ),
+        wishlist: prev.wishlist.filter((w) => !purchasedGameIds.has(w.gameId)),
         orders: [...prev.orders, ...createdOrders].sort(
           (a, b) =>
             a.purchasedAt.localeCompare(b.purchasedAt) ||
@@ -777,7 +853,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       paymentMethod: PaymentMethod,
       paymentDetails?: PaymentDetails
     ): Promise<ActionResult<OrderItem>> => {
-      const result = await purchaseGames([gameId], paymentMethod, paymentDetails);
+      const result = await purchaseGames(
+        [gameId],
+        paymentMethod,
+        paymentDetails
+      );
       if (!result.ok || !result.data?.[0]) {
         return { ok: false, error: result.error ?? "Checkout failed." };
       }
@@ -793,21 +873,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!state.isAuthenticated) {
         return { ok: false, error: "Please log in to post a review." };
       }
-      if (!state.library.some((item) => item.gameId === gameId)) {
+      if (!ownedSet.has(gameId)) {
         return {
           ok: false,
           error: "You must own this game in your library to post a review.",
         };
       }
-      if (
-        state.reviews.some(
-          (r) => r.gameId === gameId && r.username === state.user.username
-        )
-      ) {
+      const existingGameReviews = reviewsByGameMap.get(gameId) ?? EMPTY_REVIEWS;
+      if (existingGameReviews.some((r) => r.username === state.user.username)) {
         return { ok: false, error: "You have already reviewed this game." };
       }
       if (!trimmed || rating < 1 || rating > 5) {
-        return { ok: false, error: "Please provide a valid rating and comment." };
+        return {
+          ok: false,
+          error: "Please provide a valid rating and comment.",
+        };
       }
 
       const token = getAuthToken();
@@ -861,15 +941,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!state.isAuthenticated) {
         return { ok: false, error: "Authentication required." };
       }
-      if (!state.library.some((item) => item.gameId === gameId)) {
-        return { ok: false, error: "You must own this game to edit your review." };
+      if (!ownedSet.has(gameId)) {
+        return {
+          ok: false,
+          error: "You must own this game to edit your review.",
+        };
       }
       if (!trimmed || rating < 1 || rating > 5) {
-        return { ok: false, error: "Please provide a valid rating and comment." };
+        return {
+          ok: false,
+          error: "Please provide a valid rating and comment.",
+        };
       }
 
-      const existing = state.reviews.find(
-        (r) => r.gameId === gameId && r.reviewId === reviewId
+      const existing = (reviewsByGameMap.get(gameId) ?? EMPTY_REVIEWS).find(
+        (r) => r.reviewId === reviewId
       );
       if (!existing || existing.username !== state.user.username) {
         return { ok: false, error: "You can only edit your own review." };
@@ -907,7 +993,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const updated: Review = { ...existing, rating, comment: trimmed };
       setState((prev) => ({
         ...prev,
-        reviews: prev.reviews.map((r) => (r.reviewId === reviewId ? updated : r)),
+        reviews: prev.reviews.map((r) =>
+          r.reviewId === reviewId ? updated : r
+        ),
       }));
       return { ok: true, data: updated };
     };
@@ -919,8 +1007,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!state.isAuthenticated) {
         return { ok: false, error: "Authentication required." };
       }
-      const existing = state.reviews.find(
-        (r) => r.gameId === gameId && r.reviewId === reviewId
+      const existing = (reviewsByGameMap.get(gameId) ?? EMPTY_REVIEWS).find(
+        (r) => r.reviewId === reviewId
       );
       if (!existing || existing.username !== state.user.username) {
         return { ok: false, error: "You can only delete your own review." };
@@ -1019,28 +1107,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const login = async (
       identifier: string,
       password: string
-    ): Promise<ActionResult> => {
+    ): Promise<ActionResult<{ requiresVerification: boolean }>> => {
       try {
         const res = await backendApi.login(identifier.trim(), password);
         setAuthToken(res.data.accessToken);
 
         const authData = await hydrateAuthenticatedUserFromBackend();
+        const isVerified = Boolean(res.data.user.isVerified);
         setState((prev) => ({
           ...prev,
           isAuthenticated: true,
           backendConnected: true,
-          user: { ...authData.user, role: res.data.user.role },
+          user: {
+            ...authData.user,
+            isVerified,
+            role: res.data.user.role,
+          },
           library: authData.library,
           wishlist: authData.wishlist,
           orders: authData.orders,
         }));
-        return { ok: true };
+        return {
+          ok: true,
+          data: { requiresVerification: !isVerified },
+        };
       } catch (err) {
         if (err instanceof ApiError) {
           return { ok: false, error: err.message };
         }
         if (isNetworkError(err)) {
-          // Offline preview mode fallback when BE server isn't running locally
           const clean = identifier.trim();
           const isEmail = clean.includes("@");
           setAuthToken("offline-preview-token");
@@ -1056,12 +1151,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                   : clean.replace(/^@/, "")
                 : SEED_USER.username,
               email: isEmail ? clean : SEED_USER.email,
+              // Forced per-session 2FA on every login
+              isVerified: false,
             },
             library: SEED_LIBRARY,
             wishlist: SEED_WISHLIST,
             orders: SEED_ORDERS,
           }));
-          return { ok: true };
+          return { ok: true, data: { requiresVerification: true } };
         }
         return { ok: false, error: "Unable to log in right now." };
       }
@@ -1095,13 +1192,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           gender: data.gender,
           dateOfBirth: data.dateOfBirth,
           memberSince: today,
-          isVerified: res.data.isVerified,
+          isVerified: false,
           role: res.data.role,
         };
 
         try {
           const profileRes = await backendApi.getProfile();
-          hydratedUser = parseBackendUserProfile(profileRes.data, res.data.role);
+          hydratedUser = {
+            ...parseBackendUserProfile(profileRes.data, res.data.role),
+            isVerified: false,
+          };
         } catch {
           // Use registration response fields if profile fetch fails.
         }
@@ -1211,6 +1311,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [
     state,
     isHydrated,
+    gameMap,
+    publisherMap,
+    ownedSet,
+    wishlistSet,
+    reviewsByGameMap,
+    ratingByGameMap,
+    setSearchQuery,
     loadGameDetail,
     loadPublisherDetail,
     hydrateAuthenticatedUserFromBackend,

@@ -243,4 +243,15 @@ export class AuthRepository {
       client.release();
     }
   }
+
+  public async resetVerificationStatus(userId: string): Promise<void> {
+    await this.db.query(
+      `
+        UPDATE user_table
+        SET is_verified = FALSE
+        WHERE user_id = $1
+      `,
+      [userId],
+    );
+  }
 }

@@ -21,7 +21,7 @@ function AuthCardContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "signup" ? "signup" : "login";
-  const { isHydrated, isAuthenticated, login, signUp } = useStore();
+  const { isHydrated, isAuthenticated, user, login, signUp } = useStore();
   const redirectTargetRef = useRef<string | null>(null);
 
   const [tab, setTab] = useState<"login" | "signup">(initialTab);
@@ -49,9 +49,9 @@ function AuthCardContent() {
 
   useEffect(() => {
     if (isHydrated && isAuthenticated && !redirectTargetRef.current) {
-      router.replace("/");
+      router.replace(user.isVerified ? "/" : "/verify");
     }
-  }, [isHydrated, isAuthenticated, router]);
+  }, [isHydrated, isAuthenticated, user.isVerified, router]);
 
   if (!isHydrated || (isAuthenticated && !redirectTargetRef.current)) {
     return <AuthSkeleton />;
@@ -67,7 +67,7 @@ function AuthCardContent() {
     }
     setError("");
     setIsSubmitting(true);
-    redirectTargetRef.current = "/";
+    redirectTargetRef.current = "/verify";
     const res = await login(identifier, loginPassword);
     setIsSubmitting(false);
 
@@ -76,7 +76,7 @@ function AuthCardContent() {
       setError(res.error ?? "Invalid username/email or password.");
       return;
     }
-    router.replace("/");
+    router.replace(res.data?.requiresVerification ? "/verify" : "/");
   };
 
   const handleSignUp = async (e: React.FormEvent) => {

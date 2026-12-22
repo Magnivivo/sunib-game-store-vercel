@@ -6,6 +6,7 @@ export interface AuthTokenPayload {
   username: string;
   email: string;
   role: UserRole;
+  sessionId?: string;
 }
 
 export interface RegisterPayload {
@@ -48,6 +49,9 @@ export interface AuthUserSummary {
 
 export interface LoginResponseData {
   accessToken: string;
+  requiresVerification: boolean;
+  cooldownSeconds: number;
+  expiresInSeconds: number;
   user: AuthUserSummary;
 }
 

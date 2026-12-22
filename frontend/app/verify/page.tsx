@@ -23,12 +23,12 @@ function VerifyPageContent() {
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
-    if (secondsLeft <= 0) return;
+    if (user.isVerified || secondsLeft <= 0) return;
     const timer = setInterval(() => {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
-  }, [secondsLeft]);
+  }, [user.isVerified, secondsLeft]);
 
   const formattedTime = `${String(Math.floor(secondsLeft / 60)).padStart(
     2,
@@ -155,14 +155,44 @@ function VerifyPageContent() {
             Security &amp; Verification
           </h1>
           <p className="mt-1.5 text-sm text-[#a1a1aa]">
-            Protect your @{user.username} account and digital game licenses
+            Two-factor session verification for @{user.username}
           </p>
         </div>
 
-        <form
-          onSubmit={handleVerify}
-          className="mx-auto mt-8 max-w-[640px] rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:mt-12 sm:p-8"
-        >
+        {user.isVerified ? (
+          <section className="mx-auto mt-8 max-w-[640px] rounded-2xl border border-[#1f6b56] bg-[#262628] p-6 text-center sm:mt-12 sm:p-9">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#143d32] text-[#34d399]">
+              <ShieldCheck className="h-6 w-6" />
+            </span>
+            <h2 className="mt-4 text-2xl font-extrabold text-white">
+              Session Verified
+            </h2>
+            <p className="mt-2 text-sm text-[#a1a1aa]">
+              Your current session for{" "}
+              <span className="font-semibold text-white">{user.email}</span> is
+              verified. You will be asked for a fresh 6-digit code the next time
+              you log out and sign back in.
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
+              <Link
+                href="/"
+                className="rounded-xl bg-[#ffd000] px-6 py-2.5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+              >
+                Continue to Storefront
+              </Link>
+              <Link
+                href="/account"
+                className="rounded-xl border border-[#3f3f46] bg-[#202022] px-6 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b]"
+              >
+                Account Details
+              </Link>
+            </div>
+          </section>
+        ) : (
+          <form
+            onSubmit={handleVerify}
+            className="mx-auto mt-8 max-w-[640px] rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:mt-12 sm:p-8"
+          >
           <div className="flex items-center gap-3.5 sm:gap-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#2e3262] text-[#a5adff] sm:h-12 sm:w-12">
               <MailCheck className="h-5 w-5" />
@@ -246,6 +276,7 @@ function VerifyPageContent() {
             </button>
           </div>
         </form>
+        )}
       </main>
     </div>
   );
@@ -253,7 +284,7 @@ function VerifyPageContent() {
 
 export default function VerifyPage() {
   return (
-    <AuthGuard fallback={<VerifySkeleton />}>
+    <AuthGuard requireVerified={false} fallback={<VerifySkeleton />}>
       <VerifyPageContent />
     </AuthGuard>
   );

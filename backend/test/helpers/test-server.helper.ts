@@ -596,6 +596,13 @@ export class InMemoryDatabaseMock {
       return this.wrap([] as T[]);
     }
 
+    if (sql.startsWith('UPDATE user_table SET is_verified = FALSE')) {
+      const [userId] = params as [string];
+      const user = this.users.find((u) => u.user_id === userId);
+      if (user) user.is_verified = false;
+      return this.wrap([] as T[]);
+    }
+
     // GAMES
     if (
       sql.includes(
@@ -779,11 +786,65 @@ export class InMemoryDatabaseMock {
         .sort((a, b) => Number(b.is_thumbnail) - Number(a.is_thumbnail) || a.display_order - b.display_order)
         .map((img) => ({
           image_id: img.image_id,
+          game_id: img.game_id,
           image_path: img.image_path,
           display_order: img.display_order,
           is_thumbnail: img.is_thumbnail,
         }));
       return this.wrap(imgs as unknown as T[]);
+    }
+
+    if (sql.includes('FROM game_image ORDER BY game_id ASC')) {
+      const imgs = [...this.gameImages]
+        .sort(
+          (a, b) =>
+            a.game_id.localeCompare(b.game_id) ||
+            Number(b.is_thumbnail) - Number(a.is_thumbnail) ||
+            a.display_order - b.display_order,
+        )
+        .map((img) => ({
+          image_id: img.image_id,
+          game_id: img.game_id,
+          image_path: img.image_path,
+          display_order: img.display_order,
+          is_thumbnail: img.is_thumbnail,
+        }));
+      return this.wrap(imgs as unknown as T[]);
+    }
+
+    if (
+      sql.includes('FROM publisher WHERE publisher_id = $1 LIMIT 1') &&
+      sql.includes('AS logo_url') &&
+      !sql.includes('publisher_website')
+    ) {
+      const [pubId] = params as [string];
+      const p = this.publishers.find((x) => x.publisher_id === pubId);
+      return this.wrap(
+        (p
+          ? [
+              {
+                publisher_id: p.publisher_id,
+                logo_url: `/assets/images/publishers/logos/${p.publisher_id}.png`,
+                banner_url: `/assets/images/publishers/banners/${p.publisher_id}-banner.jpg`,
+              },
+            ]
+          : []) as unknown as T[],
+      );
+    }
+
+    if (sql.includes('FROM promo_banner WHERE is_active = TRUE')) {
+      const promos = [...this.promoBanners]
+        .filter((pb) => pb.is_active)
+        .sort((a, b) => a.display_order - b.display_order)
+        .map((pb) => ({
+          promo_id: pb.promo_id,
+          game_id: pb.game_id,
+          promo_title: pb.promo_title,
+          promo_image_url: '/assets/images/promos/banner-1.jpg',
+          discount_percent: pb.discount_percent,
+          display_order: pb.display_order,
+        }));
+      return this.wrap(promos as unknown as T[]);
     }
 
     if (sql === 'SELECT 1 FROM game WHERE game_id = $1 LIMIT 1') {

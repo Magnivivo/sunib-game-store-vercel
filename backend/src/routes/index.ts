@@ -3,6 +3,7 @@ import { AdminRoutes } from './admin.route.js';
 import { AuthRoutes } from './auth.route.js';
 import { GameRoutes } from './game.route.js';
 import { HealthRoutes } from './health.route.js';
+import { ImageRoutes } from './image.route.js';
 import { LibraryRoutes } from './library.route.js';
 import { OrderRoutes } from './order.route.js';
 import { PublisherRoutes } from './publisher.route.js';
@@ -15,6 +16,7 @@ export {
   AuthRoutes,
   GameRoutes,
   HealthRoutes,
+  ImageRoutes,
   LibraryRoutes,
   OrderRoutes,
   PublisherRoutes,
@@ -30,6 +32,7 @@ export class ApiRoutes {
     healthRoutes: HealthRoutes = new HealthRoutes(),
     authRoutes: AuthRoutes = new AuthRoutes(),
     gameRoutes: GameRoutes = new GameRoutes(),
+    imageRoutes: ImageRoutes = new ImageRoutes(),
     reviewRoutes: ReviewRoutes = new ReviewRoutes(),
     publisherRoutes: PublisherRoutes = new PublisherRoutes(),
     wishlistRoutes: WishlistRoutes = new WishlistRoutes(),
@@ -44,6 +47,7 @@ export class ApiRoutes {
     this.router.use('/auth', authRoutes.getRouter());
     this.router.use('/games', reviewRoutes.getRouter());
     this.router.use('/games', gameRoutes.getRouter());
+    this.router.use('/images', imageRoutes.getRouter());
     this.router.use('/publishers', publisherRoutes.getRouter());
     this.router.use('/wishlist', wishlistRoutes.getRouter());
     this.router.use('/orders', orderRoutes.getRouter());

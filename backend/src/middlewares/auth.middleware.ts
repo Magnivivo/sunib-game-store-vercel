@@ -5,7 +5,11 @@ import type { AuthTokenPayload } from '../types/auth.type.js';
 import { ForbiddenError, UnauthorizedError } from '../utils/error-classes.util.js';
 
 export class AuthMiddleware {
-  private static readonly revokedTokens: Map<string, number> = new Map();
+  /**
+   * Lightweight active-session registry (`sessionId -> expiresAtMs`).
+   * On logout, the session entry is deleted immediately so the token can no longer authenticate.
+   */
+  private static readonly activeSessions: Map<string, number> = new Map();
 
   private readonly jwtSecret: string;
 
@@ -13,41 +17,41 @@ export class AuthMiddleware {
     this.jwtSecret = EnvConfig.getInstance().values.JWT_SECRET;
   }
 
-  private static pruneRevokedTokens(): void {
+  private static pruneExpiredSessions(): void {
     const now = Date.now();
-    for (const [token, expiresAtMs] of AuthMiddleware.revokedTokens.entries()) {
+    for (const [sid, expiresAtMs] of AuthMiddleware.activeSessions.entries()) {
       if (expiresAtMs <= now) {
-        AuthMiddleware.revokedTokens.delete(token);
+        AuthMiddleware.activeSessions.delete(sid);
       }
     }
   }
 
-  public static revokeToken(token: string): void {
-    AuthMiddleware.pruneRevokedTokens();
-    const decoded = jwt.decode(token);
-    const expMs =
-      typeof decoded === 'object' &&
-      decoded !== null &&
-      typeof decoded.exp === 'number'
-        ? decoded.exp * 1000
-        : Date.now() + 7 * 24 * 60 * 60 * 1000;
-    AuthMiddleware.revokedTokens.set(token, expMs);
+  public static registerSession(sessionId: string, expiresAtMs: number): void {
+    if (AuthMiddleware.activeSessions.size > 1000) {
+      AuthMiddleware.pruneExpiredSessions();
+    }
+    AuthMiddleware.activeSessions.set(sessionId, expiresAtMs);
   }
 
-  public static isTokenRevoked(token: string): boolean {
-    const expiresAtMs = AuthMiddleware.revokedTokens.get(token);
+  public static deleteSession(sessionId?: string): void {
+    if (!sessionId) return;
+    AuthMiddleware.activeSessions.delete(sessionId);
+  }
+
+  public static isSessionActive(sessionId: string): boolean {
+    const expiresAtMs = AuthMiddleware.activeSessions.get(sessionId);
     if (expiresAtMs === undefined) {
       return false;
     }
     if (expiresAtMs <= Date.now()) {
-      AuthMiddleware.revokedTokens.delete(token);
+      AuthMiddleware.activeSessions.delete(sessionId);
       return false;
     }
     return true;
   }
 
-  public static clearRevokedTokens(): void {
-    AuthMiddleware.revokedTokens.clear();
+  public static clearAllSessions(): void {
+    AuthMiddleware.activeSessions.clear();
   }
 
   public static extractBearerTokenFromRequest(req: Request): string | null {
@@ -65,10 +69,6 @@ export class AuthMiddleware {
   }
 
   private verifyToken(token: string): AuthTokenPayload {
-    if (AuthMiddleware.isTokenRevoked(token)) {
-      throw new UnauthorizedError('Session has been logged out.');
-    }
-
     const decoded = jwt.verify(token, this.jwtSecret);
     if (
       typeof decoded !== 'object' ||
@@ -76,9 +76,14 @@ export class AuthMiddleware {
       typeof decoded.userId !== 'string' ||
       typeof decoded.username !== 'string' ||
       typeof decoded.email !== 'string' ||
+      typeof decoded.sessionId !== 'string' ||
       (decoded.role !== 'USER' && decoded.role !== 'ADMIN')
     ) {
       throw new UnauthorizedError('Invalid authentication token.');
+    }
+
+    if (!AuthMiddleware.isSessionActive(decoded.sessionId)) {
+      throw new UnauthorizedError('Session has been logged out.');
     }
 
     return {
@@ -86,6 +91,7 @@ export class AuthMiddleware {
       username: decoded.username,
       email: decoded.email,
       role: decoded.role,
+      sessionId: decoded.sessionId,
     };
   }
 

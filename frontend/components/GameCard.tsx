@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CheckCircle2, Gift, Star } from "lucide-react";
+import { memo } from "react";
 import { formatPrice } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { Game } from "@/lib/types";
@@ -12,7 +13,7 @@ interface GameCardProps {
   subtitleMode?: "publisher" | "genre";
 }
 
-export function GameCard({ game, subtitleMode = "publisher" }: GameCardProps) {
+function GameCardComponent({ game, subtitleMode = "publisher" }: GameCardProps) {
   const { getPublisher, getGameRating, isOwned } = useStore();
   const publisher = getPublisher(game.publisherId);
   const { average, count } = getGameRating(game.gameId);
@@ -103,3 +104,5 @@ export function GameCard({ game, subtitleMode = "publisher" }: GameCardProps) {
     </Link>
   );
 }
+
+export const GameCard = memo(GameCardComponent);

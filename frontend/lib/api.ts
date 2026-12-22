@@ -166,6 +166,9 @@ export interface BackendRegisterResponse {
 
 export interface BackendLoginResponse {
   accessToken: string;
+  requiresVerification?: boolean;
+  cooldownSeconds?: number;
+  expiresInSeconds?: number;
   user: {
     userId: string;
     username: string;
@@ -173,6 +176,27 @@ export interface BackendLoginResponse {
     isVerified: boolean;
     role: UserRole;
   };
+}
+
+export interface BackendGameImagesResponse {
+  gameId: string;
+  thumbnailUrl: string;
+  images: GameImageItem[];
+}
+
+export interface BackendPublisherImagesResponse {
+  publisherId: string;
+  logoUrl: string;
+  bannerUrl: string;
+}
+
+export interface BackendPromoBannerImageItem {
+  promoId: string;
+  gameId: string | null;
+  promoTitle: string;
+  promoImageUrl: string;
+  discountPercent: number;
+  displayOrder: number;
 }
 
 export interface BackendGameListItem {
@@ -625,6 +649,20 @@ export const backendApi = {
     apiRequest<BackendPublisherDetail>(
       `/publishers/${encodeURIComponent(publisherId)}`
     ),
+
+  // Images (Neon DB assets)
+  getAllGameImages: () =>
+    apiRequest<BackendGameImagesResponse[]>("/images/games"),
+  getGameImages: (gameId: string) =>
+    apiRequest<BackendGameImagesResponse>(
+      `/images/games/${encodeURIComponent(gameId)}`
+    ),
+  getPublisherImages: (publisherId: string) =>
+    apiRequest<BackendPublisherImagesResponse>(
+      `/images/publishers/${encodeURIComponent(publisherId)}`
+    ),
+  getPromoImages: () =>
+    apiRequest<BackendPromoBannerImageItem[]>("/images/promos"),
 
   // Reviews
   getGameReviews: (gameId: string) =>

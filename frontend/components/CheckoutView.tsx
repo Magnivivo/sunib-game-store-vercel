@@ -87,9 +87,20 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
     purchaseGames,
   } = useStore();
 
+  // Key memoization on primitive string so parent array recreation never retriggers fetches
+  const gameIdsKey = gameIds.join(",");
+
   const normalizedIds = useMemo(
-    () => Array.from(new Set(gameIds.map((id) => id.trim()).filter(Boolean))),
-    [gameIds]
+    () =>
+      Array.from(
+        new Set(
+          gameIdsKey
+            .split(",")
+            .map((id) => id.trim())
+            .filter(Boolean)
+        )
+      ),
+    [gameIdsKey]
   );
 
   const resolvedGames = useMemo(
@@ -109,6 +120,8 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
     () => resolvedGames.filter((g) => !isOwned(g.gameId)),
     [resolvedGames, isOwned]
   );
+
+  const purchasableKey = purchasableGames.map((g) => g.gameId).join(",");
 
   const [serverSummaries, setServerSummaries] = useState<
     Record<string, CheckoutSummary>
@@ -142,19 +155,20 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
 
   // Fetch server-computed checkout summaries (promo discount + 11% PPN tax) from BE JSON
   useEffect(() => {
-    if (!backendConnected || purchasableGames.length === 0) {
+    if (!backendConnected || !purchasableKey) {
       return;
     }
 
+    const idsToFetch = purchasableKey.split(",").filter(Boolean);
     let active = true;
     setLoadingSummaries(true);
 
     async function fetchSummaries() {
       const results = await Promise.all(
-        purchasableGames.map(async (g) => {
+        idsToFetch.map(async (gid) => {
           try {
-            const res = await backendApi.getCheckoutSummary(g.gameId);
-            return [g.gameId, res.data] as const;
+            const res = await backendApi.getCheckoutSummary(gid);
+            return [gid, res.data] as const;
           } catch {
             return null;
           }
@@ -176,7 +190,57 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
     return () => {
       active = false;
     };
-  }, [backendConnected, purchasableGames]);
+  }, [backendConnected, purchasableKey]);
+
+  const lineItems = useMemo(
+    () =>
+      purchasableGames.map((game) => {
+        const pub = getPublisher(game.publisherId);
+        const serverSummary = serverSummaries[game.gameId];
+        const pricing = serverSummary
+          ? {
+              licensePrice: serverSummary.licensePrice,
+              discountPercent: serverSummary.discountPercent,
+              discountAmount: serverSummary.discountAmount,
+              taxRate: serverSummary.taxRate,
+              taxAmount: serverSummary.taxAmount,
+              platformFee: serverSummary.platformFee,
+              totalAmount: serverSummary.totalAmount,
+            }
+          : calculateCheckoutPricing(game.price, game.discountPercent ?? 0);
+
+        return {
+          game,
+          publisherName: serverSummary?.publisherName ?? pub?.name ?? "—",
+          publisherCountry: serverSummary?.publisherCountry ?? pub?.country ?? "",
+          pricing,
+        };
+      }),
+    [purchasableGames, getPublisher, serverSummaries]
+  );
+
+  const totals = useMemo(
+    () =>
+      lineItems.reduce(
+        (acc, item) => ({
+          licensePrice: acc.licensePrice + item.pricing.licensePrice,
+          discountAmount: acc.discountAmount + item.pricing.discountAmount,
+          taxAmount: acc.taxAmount + item.pricing.taxAmount,
+          platformFee: acc.platformFee + item.pricing.platformFee,
+          totalAmount:
+            Math.round((acc.totalAmount + item.pricing.totalAmount) * 100) /
+            100,
+        }),
+        {
+          licensePrice: 0,
+          discountAmount: 0,
+          taxAmount: 0,
+          platformFee: 0,
+          totalAmount: 0,
+        }
+      ),
+    [lineItems]
+  );
 
   if (resolvedGames.length === 0) {
     return (
@@ -254,47 +318,6 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
       </div>
     );
   }
-
-  const lineItems = purchasableGames.map((game) => {
-    const pub = getPublisher(game.publisherId);
-    const serverSummary = serverSummaries[game.gameId];
-    const pricing = serverSummary
-      ? {
-          licensePrice: serverSummary.licensePrice,
-          discountPercent: serverSummary.discountPercent,
-          discountAmount: serverSummary.discountAmount,
-          taxRate: serverSummary.taxRate,
-          taxAmount: serverSummary.taxAmount,
-          platformFee: serverSummary.platformFee,
-          totalAmount: serverSummary.totalAmount,
-        }
-      : calculateCheckoutPricing(game.price, game.discountPercent ?? 0);
-
-    return {
-      game,
-      publisherName: serverSummary?.publisherName ?? pub?.name ?? "—",
-      publisherCountry: serverSummary?.publisherCountry ?? pub?.country ?? "",
-      pricing,
-    };
-  });
-
-  const totals = lineItems.reduce(
-    (acc, item) => ({
-      licensePrice: acc.licensePrice + item.pricing.licensePrice,
-      discountAmount: acc.discountAmount + item.pricing.discountAmount,
-      taxAmount: acc.taxAmount + item.pricing.taxAmount,
-      platformFee: acc.platformFee + item.pricing.platformFee,
-      totalAmount:
-        Math.round((acc.totalAmount + item.pricing.totalAmount) * 100) / 100,
-    }),
-    {
-      licensePrice: 0,
-      discountAmount: 0,
-      taxAmount: 0,
-      platformFee: 0,
-      totalAmount: 0,
-    }
-  );
 
   const isMultiGame = lineItems.length > 1;
   const isFreeCheckout = totals.totalAmount === 0;
