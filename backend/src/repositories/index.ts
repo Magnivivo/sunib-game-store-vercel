@@ -1,0 +1,9 @@
+export { AdminRepository } from './admin.repository.js';
+export { AuthRepository } from './auth.repository.js';
+export { GameRepository } from './game.repository.js';
+export { LibraryRepository } from './library.repository.js';
+export { OrderRepository } from './order.repository.js';
+export { PublisherRepository } from './publisher.repository.js';
+export { ReviewRepository } from './review.repository.js';
+export { UserDetailRepository } from './user-detail.repository.js';
+export { WishlistRepository } from './wishlist.repository.js';

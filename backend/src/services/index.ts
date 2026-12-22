@@ -1,0 +1,9 @@
+export { AdminService } from './admin.service.js';
+export { AuthService } from './auth.service.js';
+export { GameService } from './game.service.js';
+export { LibraryService } from './library.service.js';
+export { OrderService } from './order.service.js';
+export { PublisherService } from './publisher.service.js';
+export { ReviewService } from './review.service.js';
+export { UserDetailService } from './user-detail.service.js';
+export { WishlistService } from './wishlist.service.js';

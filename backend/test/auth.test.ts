@@ -1,0 +1,235 @@
+import { TestServerHelper } from './helpers/test-server.helper.js';
+
+describe('Module 1: Authentication & Security (/api/auth)', () => {
+  const helper = new TestServerHelper();
+
+  beforeAll(async () => {
+    await helper.start();
+  });
+
+  afterAll(async () => {
+    await helper.stop();
+  });
+
+  beforeEach(() => {
+    helper.db.seed();
+  });
+
+  describe('POST /api/auth/register', () => {
+    const validPayload = {
+      username: 'newplayer',
+      firstName: 'New',
+      lastName: 'Player',
+      surname: 'One',
+      email: 'newplayer@sunib.ac.id',
+      phone: '+62 812-0000-1111',
+      country: 'Indonesia',
+      gender: 'M',
+      dateOfBirth: '2003-03-10',
+      password: 'password123',
+      confirmPassword: 'password123',
+    };
+
+    it('returns 400 Bad Request when passwords do not match', async () => {
+      const res = await helper.request('/api/auth/register', {
+        method: 'POST',
+        body: { ...validPayload, confirmPassword: 'wrongpassword' },
+      });
+      expect(res.status).toBe(400);
+      expect(res.json).toMatchObject({
+        success: false,
+        message: 'Validation failed',
+        errors: ['Passwords do not match'],
+      });
+    });
+
+    it('returns 201 Created and dispatches a 6-digit OTP with 180s cooldown', async () => {
+      const res = await helper.request('/api/auth/register', {
+        method: 'POST',
+        body: validPayload,
+      });
+      expect(res.status).toBe(201);
+      expect(res.json.success).toBe(true);
+      expect(res.json.message).toContain(validPayload.email);
+      expect(res.json.data).toMatchObject({
+        username: 'newplayer',
+        email: 'newplayer@sunib.ac.id',
+        isVerified: false,
+        cooldownSeconds: 180,
+        expiresInSeconds: 180,
+      });
+    });
+
+    it('returns 409 Conflict when username or email already exists', async () => {
+      const res = await helper.request('/api/auth/register', {
+        method: 'POST',
+        body: { ...validPayload, username: 'johndoe' },
+      });
+      expect(res.status).toBe(409);
+      expect(res.json).toEqual({
+        success: false,
+        message: 'Email or username is already registered.',
+      });
+    });
+  });
+
+  describe('POST /api/auth/login', () => {
+    it('returns 200 OK with JWT accessToken using username', async () => {
+      const res = await helper.request('/api/auth/login', {
+        method: 'POST',
+        body: { identifier: 'johndoe', password: 'password123' },
+      });
+      expect(res.status).toBe(200);
+      expect(res.json.success).toBe(true);
+      expect(res.json.message).toBe('Login successful');
+      const data = res.json.data as {
+        accessToken: string;
+        user: { userId: string; username: string; role: string; isVerified: boolean };
+      };
+      expect(typeof data.accessToken).toBe('string');
+      expect(data.user).toMatchObject({
+        userId: 'usr_01',
+        username: 'johndoe',
+        role: 'USER',
+        isVerified: true,
+      });
+    });
+
+    it('returns 200 OK with JWT accessToken using email', async () => {
+      const res = await helper.request('/api/auth/login', {
+        method: 'POST',
+        body: { identifier: 'admin@sunib.ac.id', password: 'admin123' },
+      });
+      expect(res.status).toBe(200);
+      expect((res.json.data as { user: { role: string } }).user.role).toBe('ADMIN');
+    });
+
+    it('returns 401 Unauthorized for invalid credentials', async () => {
+      const res = await helper.request('/api/auth/login', {
+        method: 'POST',
+        body: { identifier: 'johndoe', password: 'wrongpassword' },
+      });
+      expect(res.status).toBe(401);
+      expect(res.json).toEqual({
+        success: false,
+        message: 'Invalid username/email or password.',
+      });
+    });
+  });
+
+  describe('Email OTP Verification & 180-Second Rate Limiting', () => {
+    it('returns 401 Unauthorized for /verify-email without Bearer token', async () => {
+      const res = await helper.request('/api/auth/verify-email', {
+        method: 'POST',
+        body: { email: 'johndoe@sunib.ac.id', code: '123456' },
+      });
+      expect(res.status).toBe(401);
+      expect(res.json.success).toBe(false);
+    });
+
+    it('verifies a newly registered account with its 6-digit OTP and rejects invalid codes', async () => {
+      await helper.request('/api/auth/register', {
+        method: 'POST',
+        body: {
+          username: 'otpuser',
+          firstName: 'Otp',
+          lastName: 'User',
+          surname: 'Test',
+          email: 'otpuser@sunib.ac.id',
+          phone: '+62 812-1111-2222',
+          country: 'Indonesia',
+          gender: 'F',
+          dateOfBirth: '2002-01-10',
+          password: 'password123',
+          confirmPassword: 'password123',
+        },
+      });
+      const token = await helper.login('otpuser', 'password123');
+
+      const badOtp = await helper.request('/api/auth/verify-email', {
+        method: 'POST',
+        token,
+        body: { email: 'otpuser@sunib.ac.id', code: '000000' },
+      });
+      expect(badOtp.status).toBe(400);
+      expect(badOtp.json).toEqual({
+        success: false,
+        message: 'Verification code is invalid or has expired.',
+      });
+
+      const otpRecord = helper.db.verifications.find((v) => v.email === 'otpuser@sunib.ac.id');
+      expect(otpRecord).toBeDefined();
+
+      const validOtp = await helper.request('/api/auth/verify-email', {
+        method: 'POST',
+        token,
+        body: { email: 'otpuser@sunib.ac.id', code: otpRecord!.code },
+      });
+      expect(validOtp.status).toBe(200);
+      expect(validOtp.json).toEqual({
+        success: true,
+        message: 'Email verified successfully.',
+        data: { isVerified: true },
+      });
+    });
+
+    it('POST /api/auth/resend-verification succeeds once then enforces 180s 429 rate limit', async () => {
+      const token = await helper.loginAsUser();
+
+      const first = await helper.request('/api/auth/resend-verification', {
+        method: 'POST',
+        token,
+        body: { email: 'johndoe@sunib.ac.id' },
+      });
+      expect(first.status).toBe(200);
+      expect(first.json).toEqual({
+        success: true,
+        message: 'A new verification code has been sent via Nodemailer.',
+        data: {
+          rateLimitSeconds: 180,
+          cooldownSeconds: 180,
+          expiresInSeconds: 180,
+        },
+      });
+
+      const second = await helper.request('/api/auth/resend-verification', {
+        method: 'POST',
+        token,
+        body: { email: 'johndoe@sunib.ac.id' },
+      });
+      expect(second.status).toBe(429);
+      expect(second.json.success).toBe(false);
+      expect(typeof second.json.retryAfterSeconds).toBe('number');
+    });
+
+    it('POST /api/auth/send-verification-email succeeds once then enforces 180s 429 rate limit', async () => {
+      const token = await helper.loginAsSecondUser();
+
+      const first = await helper.request('/api/auth/send-verification-email', {
+        method: 'POST',
+        token,
+        body: { email: 'janesmith@sunib.ac.id' },
+      });
+      expect(first.status).toBe(200);
+      expect(first.json).toEqual({
+        success: true,
+        message: 'Verification email dispatched via Nodemailer.',
+        data: {
+          email: 'janesmith@sunib.ac.id',
+          provider: 'nodemailer',
+          rateLimitSeconds: 180,
+          expiresInSeconds: 180,
+        },
+      });
+
+      const second = await helper.request('/api/auth/send-verification-email', {
+        method: 'POST',
+        token,
+        body: { email: 'janesmith@sunib.ac.id' },
+      });
+      expect(second.status).toBe(429);
+      expect(second.json.success).toBe(false);
+      expect(typeof second.json.retryAfterSeconds).toBe('number');
+    });
+  });
+});
