@@ -32,6 +32,8 @@ export class PublisherService {
         code: row.code ?? this.deriveCode(row.name),
         name: row.name,
         country: row.country,
+        logoUrl: row.logo_url || '/assets/images/defaults/default-publisher-logo.png',
+        bannerUrl: row.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
         publishedTitlesCount: Number(row.published_titles_count),
       }));
     } catch {
@@ -56,9 +58,11 @@ export class PublisherService {
         shortDescription: row.short_description,
         category: row.category,
         price: Number(row.price),
+        discountPercent: Number(row.discount_percent) || 0,
         isFree: Number(row.price) === 0,
         averageRating: Number(row.average_rating),
         reviewCount: Number(row.review_count),
+        thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       };
       if (userId) {
         item.isInLibrary = Boolean(row.is_in_library);
@@ -73,6 +77,8 @@ export class PublisherService {
       country: publisher.country,
       website: publisher.website,
       contactEmail: publisher.contact_email,
+      logoUrl: publisher.logo_url || '/assets/images/defaults/default-publisher-logo.png',
+      bannerUrl: publisher.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
       isSdg8Partner: Boolean(publisher.is_sdg8_partner),
       publishedTitlesCount: games.length,
       games,

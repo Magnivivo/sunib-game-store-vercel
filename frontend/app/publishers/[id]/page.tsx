@@ -15,6 +15,8 @@ function PublisherProfileContent() {
   const publisherId = params?.id ?? "";
   const { isHydrated, getPublisher, games, loadPublisherDetail } = useStore();
   const [copied, setCopied] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [bannerFailed, setBannerFailed] = useState(false);
 
   useEffect(() => {
     if (isHydrated && publisherId) {
@@ -76,17 +78,42 @@ function PublisherProfileContent() {
         </nav>
 
         {/* Publisher Header Card */}
-        <section className="mt-6 flex flex-col items-start justify-between gap-5 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:gap-6 sm:p-7 md:flex-row md:items-center">
-          <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-            <span
-              className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white sm:h-20 sm:w-20 sm:text-2xl ${
-                publisher.accentColor === "emerald"
-                  ? "bg-[#155346] text-[#6ee7b7]"
-                  : "bg-[#2e3262] text-[#e0e7ff]"
-              }`}
-            >
-              {publisher.code}
-            </span>
+        <section className="relative mt-6 flex flex-col items-start justify-between gap-5 overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:gap-6 sm:p-7 md:flex-row md:items-center">
+          {publisher.bannerUrl && !bannerFailed && (
+            <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={publisher.bannerUrl}
+                alt=""
+                onError={() => setBannerFailed(true)}
+                className="h-full w-full object-cover opacity-25"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#262628]/95 via-[#262628]/80 to-[#262628]/90" />
+            </div>
+          )}
+
+          <div className="relative z-10 flex min-w-0 items-center gap-4 sm:gap-5">
+            {publisher.logoUrl && !logoFailed ? (
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#3f3f46] bg-[#202022] sm:h-20 sm:w-20">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={publisher.logoUrl}
+                  alt={publisher.name}
+                  onError={() => setLogoFailed(true)}
+                  className="h-full w-full object-cover"
+                />
+              </span>
+            ) : (
+              <span
+                className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white sm:h-20 sm:w-20 sm:text-2xl ${
+                  publisher.accentColor === "emerald"
+                    ? "bg-[#155346] text-[#6ee7b7]"
+                    : "bg-[#2e3262] text-[#e0e7ff]"
+                }`}
+              >
+                {publisher.code}
+              </span>
+            )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                 <h1 className="break-words text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
@@ -104,7 +131,7 @@ function PublisherProfileContent() {
             </div>
           </div>
 
-          <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
+          <div className="relative z-10 flex w-full flex-wrap items-center gap-3 md:w-auto">
             {publisher.website && (
               <a
                 href={publisher.website}

@@ -1,5 +1,5 @@
 export type GamePriceFilter = 'all' | 'free' | 'paid';
-export type GameSortOrder = 'highest_rated' | 'newest' | 'price_asc' | 'price_desc';
+export type GameSortOrder = 'highest_rated' | 'newest' | 'price_asc' | 'price_desc' | 'title_asc';
 
 export interface GameListQuery {
   search?: string | undefined;
@@ -26,15 +26,24 @@ export interface SystemRequirements {
   storage: string;
 }
 
+export interface GameImageItem {
+  imageId: string;
+  imagePath: string;
+  displayOrder: number;
+  isThumbnail: boolean;
+}
+
 export interface GameListItem {
   gameId: string;
   title: string;
   shortDescription: string;
   category: string;
   price: number;
+  discountPercent: number;
   isFree: boolean;
   averageRating: number;
   reviewCount: number;
+  thumbnailUrl: string;
   publisher: GamePublisherSummary;
   isInLibrary?: boolean;
   isWishlisted?: boolean;
@@ -47,6 +56,9 @@ export interface FeaturedGameResponse {
   licenseType: string;
   description: string;
   price: number;
+  discountPercent: number;
+  thumbnailUrl: string;
+  promoImageUrl: string;
   publisher: GamePublisherSummary;
 }
 
@@ -58,12 +70,22 @@ export interface GameDetailResponse {
   licenseType: string;
   description: string;
   price: number;
+  discountPercent: number;
   averageRating: number;
   reviewCount: number;
+  thumbnailUrl: string;
+  images: GameImageItem[];
   isWishlisted: boolean;
   isInLibrary: boolean;
   publisher: GamePublisherDetailSummary;
   systemRequirements: SystemRequirements | null;
+}
+
+export interface GameImageDbRow {
+  image_id: string;
+  image_path: string;
+  display_order: number;
+  is_thumbnail: boolean;
 }
 
 export interface GameListDbRow {
@@ -72,8 +94,10 @@ export interface GameListDbRow {
   short_description: string;
   category: string;
   price: number;
+  discount_percent: number;
   average_rating: number;
   review_count: number;
+  thumbnail_url: string;
   publisher_id: string;
   publisher_name: string;
   publisher_country: string;
@@ -88,6 +112,9 @@ export interface FeaturedGameDbRow {
   license_type: string;
   description: string;
   price: number;
+  discount_percent: number;
+  thumbnail_url: string;
+  promo_image_url: string;
   publisher_id: string;
   publisher_name: string;
   publisher_country: string;
@@ -101,8 +128,10 @@ export interface GameDetailDbRow {
   license_type: string;
   description: string;
   price: number;
+  discount_percent: number;
   average_rating: number;
   review_count: number;
+  thumbnail_url: string;
   is_wishlisted: boolean;
   is_in_library: boolean;
   publisher_id: string;

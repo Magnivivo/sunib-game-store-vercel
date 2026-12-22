@@ -48,4 +48,17 @@ export class OrderController {
       data,
     });
   };
+
+  public getOrderByGameId = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required.');
+    }
+    const gameId = String(req.params.gameId ?? '');
+    const data = await this.orderService.getOrderByGameId(req.user.userId, gameId);
+
+    res.status(200).json({
+      success: true,
+      data,
+    });
+  };
 }

@@ -63,6 +63,7 @@ function GameDetailContent() {
   const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
   const [editRating, setEditRating] = useState(5);
   const [editComment, setEditComment] = useState("");
+  const [selectedImageUrl, setSelectedImageUrl] = useState<string | null>(null);
 
   if (!isHydrated) {
     return <GameDetailSkeleton />;
@@ -189,13 +190,23 @@ function GameDetailContent() {
           <div className="flex min-w-0 flex-col gap-5 sm:gap-6">
             {/* Banner */}
             <div className="relative overflow-hidden rounded-2xl border border-[#3a3a3d] p-5 sm:p-8 md:min-h-[300px]">
-              <GameBannerArt theme={game.artworkTheme} variant="detail" />
+              <GameBannerArt
+                theme={game.artworkTheme}
+                variant="detail"
+                imageUrl={selectedImageUrl ?? game.thumbnailUrl}
+                alt={game.title}
+              />
 
               <div className="relative z-10 flex h-full flex-col justify-between gap-12 sm:gap-20">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="rounded-full bg-black/45 px-3.5 py-1 text-xs font-semibold text-white">
                     {game.category}
                   </span>
+                  {(game.discountPercent ?? 0) > 0 && (
+                    <span className="rounded-full bg-[#ffd000] px-3 py-1 text-xs font-extrabold text-[#111113]">
+                      -{game.discountPercent}% PROMO
+                    </span>
+                  )}
                   {publisher && (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32]/90 px-3.5 py-1 text-xs font-semibold text-[#34d399]">
                       <Globe className="h-3.5 w-3.5" />
@@ -214,6 +225,35 @@ function GameDetailContent() {
                 </div>
               </div>
             </div>
+
+            {/* Neon Game Image Gallery Switcher */}
+            {game.images && game.images.length > 1 && (
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+                {game.images.map((img) => {
+                  const isActive =
+                    (selectedImageUrl ?? game.thumbnailUrl) === img.imagePath;
+                  return (
+                    <button
+                      key={img.imageId}
+                      type="button"
+                      onClick={() => setSelectedImageUrl(img.imagePath)}
+                      className={`relative h-16 w-28 shrink-0 cursor-pointer overflow-hidden rounded-xl border transition-all ${
+                        isActive
+                          ? "border-[#ffd000] ring-2 ring-[#ffd000]/40"
+                          : "border-[#3a3a3d] opacity-75 hover:opacity-100"
+                      }`}
+                    >
+                      <GameBannerArt
+                        theme={game.artworkTheme}
+                        variant="thumb"
+                        imageUrl={img.imagePath}
+                        alt={`${game.title} screenshot ${img.displayOrder}`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {/* About This Game */}
             <section className="rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7">

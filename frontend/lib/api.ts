@@ -1,7 +1,9 @@
 import type {
   CheckoutSummary,
   Game,
+  GameImageItem,
   LibraryItem,
+  OrderDetail,
   OrderItem,
   PaymentDetails,
   PaymentMethod,
@@ -179,9 +181,11 @@ export interface BackendGameListItem {
   shortDescription: string;
   category: string;
   price: number;
+  discountPercent?: number;
   isFree: boolean;
   averageRating: number;
   reviewCount: number;
+  thumbnailUrl?: string;
   publisher: {
     publisherId: string;
     name: string;
@@ -198,6 +202,9 @@ export interface BackendFeaturedGame {
   licenseType: string;
   description: string;
   price: number;
+  discountPercent?: number;
+  thumbnailUrl?: string;
+  promoImageUrl?: string;
   publisher: {
     publisherId: string;
     name: string;
@@ -213,8 +220,11 @@ export interface BackendGameDetail {
   licenseType: string;
   description: string;
   price: number;
+  discountPercent?: number;
   averageRating: number;
   reviewCount: number;
+  thumbnailUrl?: string;
+  images?: GameImageItem[];
   isWishlisted: boolean;
   isInLibrary: boolean;
   publisher: {
@@ -231,6 +241,8 @@ export interface BackendPublisherListItem {
   code: string;
   name: string;
   country: string;
+  logoUrl?: string;
+  bannerUrl?: string;
   publishedTitlesCount: number;
 }
 
@@ -241,6 +253,8 @@ export interface BackendPublisherDetail {
   country: string;
   website: string;
   contactEmail: string;
+  logoUrl?: string;
+  bannerUrl?: string;
   isSdg8Partner: boolean;
   publishedTitlesCount: number;
   games: Array<{
@@ -249,9 +263,11 @@ export interface BackendPublisherDetail {
     shortDescription: string;
     category: string;
     price: number;
+    discountPercent?: number;
     isFree: boolean;
     averageRating: number;
     reviewCount: number;
+    thumbnailUrl?: string;
     isInLibrary?: boolean;
   }>;
 }
@@ -280,6 +296,7 @@ export interface BackendUserProfile {
   gender: "M" | "F";
   dateOfBirth: string;
   computedAge: number;
+  avatarUrl?: string;
   isVerified: boolean;
   memberSince: string;
 }
@@ -384,10 +401,13 @@ export function parseBackendGameList(
         "PC DIGITAL LICENSE",
       publisherId: item.publisher.publisherId,
       price: Number(item.price) || 0,
-      discountPercent: prev?.discountPercent ?? 0,
+      discountPercent: Number(item.discountPercent ?? (isFeatured ? featuredGame?.discountPercent : undefined) ?? prev?.discountPercent ?? 0),
       releaseDate: prev?.releaseDate,
       averageRating: Number(item.averageRating) || 0,
       reviewCount: Number(item.reviewCount) || 0,
+      thumbnailUrl: item.thumbnailUrl || prev?.thumbnailUrl,
+      promoImageUrl: isFeatured ? featuredGame?.promoImageUrl || prev?.promoImageUrl : prev?.promoImageUrl,
+      images: prev?.images,
       artworkTheme: prev?.artworkTheme ?? deriveArtworkTheme(item.gameId),
       systemRequirements: prev?.systemRequirements ?? DEFAULT_SYSTEM_REQUIREMENTS,
       featured: isFeatured,
@@ -412,10 +432,13 @@ export function parseBackendGameDetail(
     licenseType: detail.licenseType || "PC DIGITAL LICENSE",
     publisherId: detail.publisher.publisherId,
     price: Number(detail.price) || 0,
-    discountPercent: prev?.discountPercent ?? 0,
+    discountPercent: Number(detail.discountPercent ?? prev?.discountPercent ?? 0),
     releaseDate: prev?.releaseDate,
     averageRating: Number(detail.averageRating) || 0,
     reviewCount: Number(detail.reviewCount) || 0,
+    thumbnailUrl: detail.thumbnailUrl || prev?.thumbnailUrl,
+    promoImageUrl: prev?.promoImageUrl,
+    images: Array.isArray(detail.images) ? detail.images : prev?.images,
     artworkTheme: prev?.artworkTheme ?? deriveArtworkTheme(detail.gameId),
     systemRequirements:
       detail.systemRequirements ??
@@ -439,6 +462,8 @@ export function parseBackendPublisherList(
       country: item.country,
       website: prev?.website ?? "",
       contactEmail: prev?.contactEmail ?? "",
+      logoUrl: item.logoUrl || prev?.logoUrl,
+      bannerUrl: item.bannerUrl || prev?.bannerUrl,
       isSdg8Partner: prev?.isSdg8Partner ?? true,
       publishedTitlesCount: Number(item.publishedTitlesCount) || 0,
       accentColor: prev?.accentColor ?? deriveAccentColor(item.publisherId),
@@ -457,6 +482,8 @@ export function parseBackendPublisherDetail(
     country: detail.country,
     website: detail.website,
     contactEmail: detail.contactEmail,
+    logoUrl: detail.logoUrl || prev?.logoUrl,
+    bannerUrl: detail.bannerUrl || prev?.bannerUrl,
     isSdg8Partner: Boolean(detail.isSdg8Partner),
     publishedTitlesCount: Number(detail.publishedTitlesCount) || detail.games.length,
     accentColor: prev?.accentColor ?? deriveAccentColor(detail.publisherId),
@@ -494,6 +521,7 @@ export function parseBackendUserProfile(
     dateOfBirth: profile.dateOfBirth,
     computedAge:
       typeof profile.computedAge === "number" ? profile.computedAge : undefined,
+    avatarUrl: profile.avatarUrl,
     memberSince: profile.memberSince,
     isVerified: Boolean(profile.isVerified),
     role,
@@ -520,16 +548,23 @@ export function parseBackendLibrary(
 }
 
 export function parseBackendOrders(items: OrderItem[]): OrderItem[] {
-  return (items ?? []).map((item) => ({
-    orderId: item.orderId,
-    gameId: item.gameId,
-    gameTitle: item.gameTitle,
-    publisherName: item.publisherName,
-    amountPaid: Number(item.amountPaid) || 0,
-    paymentMethod: item.paymentMethod,
-    status: item.status,
-    purchasedAt: item.purchasedAt,
-  }));
+  return (items ?? [])
+    .map((item) => ({
+      orderId: item.orderId,
+      gameId: item.gameId,
+      gameTitle: item.gameTitle,
+      publisherName: item.publisherName,
+      thumbnailUrl: item.thumbnailUrl,
+      amountPaid: Number(item.amountPaid) || 0,
+      paymentMethod: item.paymentMethod,
+      status: item.status,
+      purchasedAt: item.purchasedAt,
+    }))
+    .sort(
+      (a, b) =>
+        a.purchasedAt.localeCompare(b.purchasedAt) ||
+        a.orderId.localeCompare(b.orderId)
+    );
 }
 
 export const backendApi = {
@@ -666,6 +701,8 @@ export const backendApi = {
       body: JSON.stringify({ gameId, paymentMethod, paymentDetails }),
     }),
   getOrderHistory: () => apiRequest<OrderItem[]>("/orders/history"),
+  getOrderByGameId: (gameId: string) =>
+    apiRequest<OrderDetail>(`/orders/games/${encodeURIComponent(gameId)}`),
 };
 
 export const backendApiStatus = {

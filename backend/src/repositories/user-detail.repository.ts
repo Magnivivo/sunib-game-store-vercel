@@ -30,6 +30,7 @@ export class UserDetailRepository {
         COALESCE(TRIM(user_gender), 'M') AS gender,
         TO_CHAR(user_dob, 'YYYY-MM-DD') AS date_of_birth,
         EXTRACT(YEAR FROM AGE(CURRENT_DATE, user_dob))::int AS computed_age,
+        COALESCE(user_avatar_path, '/assets/images/defaults/default-avatar.png') AS avatar_url,
         is_verified,
         TO_CHAR(user_created_at, 'YYYY-MM-DD') AS member_since
       FROM user_table

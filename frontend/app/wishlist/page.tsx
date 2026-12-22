@@ -187,6 +187,8 @@ function WishlistPageContent() {
                         <GameBannerArt
                           theme={game.artworkTheme}
                           variant="thumb"
+                          imageUrl={game.thumbnailUrl}
+                          alt={game.title}
                         />
                         <span className="relative z-10 text-[11px] font-bold tracking-wider text-white uppercase">
                           {game.category}

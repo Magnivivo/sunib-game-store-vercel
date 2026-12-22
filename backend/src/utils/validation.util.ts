@@ -76,7 +76,7 @@ export class ValidationSchemas {
       .trim()
       .optional()
       .transform((value) => (value ? value.toLowerCase() : 'highest_rated'))
-      .pipe(z.enum(['highest_rated', 'newest', 'price_asc', 'price_desc'])),
+      .pipe(z.enum(['highest_rated', 'newest', 'price_asc', 'price_desc', 'title_asc'])),
   });
 
   public static readonly createReviewSchema = z.object({

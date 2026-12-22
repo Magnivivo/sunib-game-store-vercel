@@ -12,6 +12,7 @@ export interface UserProfileResponse {
   gender: Gender;
   dateOfBirth: string;
   computedAge: number;
+  avatarUrl: string;
   isVerified: boolean;
   memberSince: string;
 }
@@ -42,6 +43,7 @@ export interface UserProfileDbRow {
   gender: Gender;
   date_of_birth: string;
   computed_age: number;
+  avatar_url: string;
   is_verified: boolean;
   member_since: string;
 }

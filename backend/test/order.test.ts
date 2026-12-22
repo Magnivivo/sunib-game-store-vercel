@@ -31,6 +31,7 @@ describe('Module 6: Single-Game Checkout & Orders (/api/orders)', () => {
           title: 'Assassins Creed',
           publisherName: 'Ubisoft',
           publisherCountry: 'France',
+          thumbnailUrl: '/assets/images/games/gm_03/slide-1.jpg',
           licensePrice: 500000,
           discountPercent: 10,
           discountAmount: 50000,
@@ -153,23 +154,97 @@ describe('Module 6: Single-Game Checkout & Orders (/api/orders)', () => {
       expect(res.status).toBe(401);
     });
 
-    it('returns authenticated user order & payment history including gameId', async () => {
+    it('returns authenticated user order & payment history sorted ascending by day and hour', async () => {
       const token = await helper.loginAsUser();
+
+      // Add an earlier order on the same day at an earlier hour and a later order to assert ASC ordering
+      helper.db.orders.push(
+        {
+          order_id: 'ord_099',
+          user_id: 'usr_01',
+          game_id: 'gm_03',
+          total_amount: 555000,
+          order_status: 'Completed',
+          ordered_at: '2026-11-15 08:15',
+        },
+        {
+          order_id: 'ord_101',
+          user_id: 'usr_01',
+          game_id: 'gm_03',
+          total_amount: 499500,
+          order_status: 'Completed',
+          ordered_at: '2026-11-16 14:45',
+        },
+      );
+
       const res = await helper.request('/api/orders/history', { token });
       expect(res.status).toBe(200);
       expect(res.json.success).toBe(true);
-      expect(res.json.data).toEqual([
-        {
-          orderId: 'ord_100',
-          gameId: 'gm_01',
-          gameTitle: 'Dota 2',
-          publisherName: 'Valve',
-          amountPaid: 0,
-          paymentMethod: 'GoPay',
-          status: 'PAID',
-          purchasedAt: '2026-11-15',
-        },
+      const history = res.json.data as Array<{
+        orderId: string;
+        gameId: string;
+        purchasedAt: string;
+        thumbnailUrl: string;
+      }>;
+      expect(history.map((o) => `${o.orderId}@${o.purchasedAt}`)).toEqual([
+        'ord_099@2026-11-15 08:15',
+        'ord_100@2026-11-15 09:30',
+        'ord_101@2026-11-16 14:45',
       ]);
+      expect(history[1]?.thumbnailUrl).toBe('/assets/images/games/gm_01/slide-1.jpg');
+    });
+  });
+
+  describe('GET /api/orders/games/:gameId', () => {
+    it('returns detailed purchase receipt for a game bought by the authenticated user', async () => {
+      const token = await helper.loginAsUser();
+      const promo = helper.db.promoBanners.find((p) => p.game_id === 'gm_03');
+      if (promo) promo.discount_percent = 20;
+
+      const checkout = await helper.request('/api/orders/checkout', {
+        method: 'POST',
+        token,
+        body: {
+          gameId: 'gm_03',
+          paymentMethod: 'e_wallet',
+          paymentDetails: { provider: 'GoPay' },
+        },
+      });
+      expect(checkout.status).toBe(201);
+      // 500,000 - 20% (100,000) = 400,000 + 11% tax (44,000) = 444,000
+      expect(checkout.json.data).toMatchObject({
+        licensePrice: 500000,
+        discountPercent: 20,
+        discountAmount: 100000,
+        taxRate: 0.11,
+        taxAmount: 44000,
+        amountPaid: 444000,
+      });
+
+      const detail = await helper.request('/api/orders/games/gm_03', { token });
+      expect(detail.status).toBe(200);
+      expect(detail.json.success).toBe(true);
+      expect(detail.json.data).toMatchObject({
+        gameId: 'gm_03',
+        gameTitle: 'Assassins Creed',
+        publisherName: 'Ubisoft',
+        thumbnailUrl: '/assets/images/games/gm_03/slide-1.jpg',
+        licensePrice: 500000,
+        discountPercent: 20,
+        discountAmount: 100000,
+        taxRate: 0.11,
+        taxAmount: 44000,
+        amountPaid: 444000,
+        status: 'PAID',
+        buyerUsername: 'johndoe',
+        buyerEmail: 'johndoe@sunib.ac.id',
+      });
+    });
+
+    it('returns 404 Not Found if user has not purchased the requested game', async () => {
+      const token = await helper.loginAsUser();
+      const res = await helper.request('/api/orders/games/gm_03', { token });
+      expect(res.status).toBe(404);
     });
   });
 });

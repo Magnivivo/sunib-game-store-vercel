@@ -152,6 +152,8 @@ function LibraryContent() {
                   <GameBannerArt
                     theme={activeEntry.game.artworkTheme}
                     variant="detail"
+                    imageUrl={activeEntry.game.thumbnailUrl}
+                    alt={activeEntry.game.title}
                   />
 
                   <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">

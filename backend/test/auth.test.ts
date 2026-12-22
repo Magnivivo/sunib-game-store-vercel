@@ -186,6 +186,14 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
         message: 'Email verified successfully.',
         data: { isVerified: true },
       });
+
+      const meAfterVerify = await helper.request('/api/users/me', { token });
+      expect(meAfterVerify.status).toBe(200);
+      expect(meAfterVerify.json.data).toMatchObject({
+        username: 'otpuser',
+        email: 'otpuser@sunib.ac.id',
+        isVerified: true,
+      });
     });
 
     it('POST /api/auth/resend-verification succeeds once then enforces 180s 429 rate limit', async () => {

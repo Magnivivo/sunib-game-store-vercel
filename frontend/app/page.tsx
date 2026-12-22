@@ -62,6 +62,9 @@ export default function StorefrontPage() {
     });
 
     return [...list].sort((a, b) => {
+      if (sortMode === "title_asc") {
+        return a.title.localeCompare(b.title);
+      }
       if (sortMode === "highest_rated") {
         return getGameRating(b.gameId).average - getGameRating(a.gameId).average;
       }
@@ -103,7 +106,12 @@ export default function StorefrontPage() {
         {/* Featured Hero Banner */}
         {featuredGame && (
           <section className="relative mt-6 overflow-hidden rounded-2xl border border-[#3a3a3d] p-5 sm:mt-7 sm:p-8 md:p-11">
-            <GameBannerArt theme={featuredGame.artworkTheme} variant="hero" />
+            <GameBannerArt
+              theme={featuredGame.artworkTheme}
+              variant="hero"
+              imageUrl={featuredGame.promoImageUrl ?? featuredGame.thumbnailUrl}
+              alt={featuredGame.title}
+            />
 
             <div className="relative z-10 flex min-h-[220px] flex-col justify-between sm:min-h-[260px]">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -223,6 +231,7 @@ export default function StorefrontPage() {
                 className="h-9 cursor-pointer rounded-lg border border-[#3f3f46] bg-[#262628] px-3 pr-8 text-base font-medium text-[#f5f5f7] outline-none transition-colors focus:border-[#8b95f6] sm:text-sm"
               >
                 <option value="highest_rated">Highest Rated</option>
+                <option value="title_asc">Title: A to Z</option>
                 <option value="newest">Newest Releases</option>
                 <option value="price_asc">Price: Low to High</option>
                 <option value="price_desc">Price: High to Low</option>

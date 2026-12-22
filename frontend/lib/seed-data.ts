@@ -181,6 +181,6 @@ export const SEED_ORDERS: OrderItem[] = [
     amountPaid: 0,
     paymentMethod: "e_wallet",
     status: "PAID",
-    purchasedAt: "2026-11-15",
+    purchasedAt: "2026-11-15 09:30",
   },
 ];

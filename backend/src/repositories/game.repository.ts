@@ -2,6 +2,7 @@ import { DatabaseConfig } from '../config/database.js';
 import type {
   FeaturedGameDbRow,
   GameDetailDbRow,
+  GameImageDbRow,
   GameListDbRow,
   GameListQuery,
 } from '../types/game.type.js';
@@ -51,6 +52,9 @@ export class GameRepository {
 
     let orderByClause = 'ORDER BY average_rating DESC, review_count DESC, g.release_date DESC';
     switch (queryParams.sort) {
+      case 'title_asc':
+        orderByClause = 'ORDER BY g.game_title ASC, g.game_id ASC';
+        break;
       case 'newest':
         orderByClause = 'ORDER BY g.release_date DESC, g.game_title ASC';
         break;
@@ -83,8 +87,28 @@ export class GameRepository {
           'Uncategorized'
         ) AS category,
         g.game_price::float AS price,
+        COALESCE(
+          (
+            SELECT MAX(pb.discount_percent)::int
+            FROM promo_banner pb
+            WHERE pb.game_id = g.game_id
+              AND pb.is_active = TRUE
+              AND CURRENT_DATE BETWEEN pb.start_date AND pb.end_date
+          ),
+          0
+        ) AS discount_percent,
         COALESCE(ROUND(AVG(r.review_star)::numeric, 1), 0)::float AS average_rating,
         COUNT(DISTINCT r.review_id)::int AS review_count,
+        COALESCE(
+          (
+            SELECT gi.image_path
+            FROM game_image gi
+            WHERE gi.game_id = g.game_id
+            ORDER BY gi.is_thumbnail DESC, gi.display_order ASC
+            LIMIT 1
+          ),
+          '/assets/images/defaults/default-game-cover.jpg'
+        ) AS thumbnail_url,
         p.publisher_id,
         p.publisher_name,
         p.publisher_province AS publisher_country,
@@ -133,6 +157,18 @@ export class GameRepository {
         'PC DIGITAL LICENSE'::varchar AS license_type,
         g.game_desc AS description,
         g.game_price::float AS price,
+        COALESCE(pb.discount_percent, 0)::int AS discount_percent,
+        COALESCE(
+          (
+            SELECT gi.image_path
+            FROM game_image gi
+            WHERE gi.game_id = g.game_id
+            ORDER BY gi.is_thumbnail DESC, gi.display_order ASC
+            LIMIT 1
+          ),
+          '/assets/images/defaults/default-game-cover.jpg'
+        ) AS thumbnail_url,
+        COALESCE(pb.promo_image_path, '/assets/images/defaults/default-promo-banner.jpg') AS promo_image_url,
         p.publisher_id,
         p.publisher_name,
         p.publisher_province AS publisher_country
@@ -166,6 +202,18 @@ export class GameRepository {
         'PC DIGITAL LICENSE'::varchar AS license_type,
         g.game_desc AS description,
         g.game_price::float AS price,
+        0::int AS discount_percent,
+        COALESCE(
+          (
+            SELECT gi.image_path
+            FROM game_image gi
+            WHERE gi.game_id = g.game_id
+            ORDER BY gi.is_thumbnail DESC, gi.display_order ASC
+            LIMIT 1
+          ),
+          '/assets/images/defaults/default-game-cover.jpg'
+        ) AS thumbnail_url,
+        '/assets/images/defaults/default-promo-banner.jpg'::varchar AS promo_image_url,
         p.publisher_id,
         p.publisher_name,
         p.publisher_province AS publisher_country
@@ -206,8 +254,28 @@ export class GameRepository {
         'PC DIGITAL LICENSE'::varchar AS license_type,
         g.game_desc AS description,
         g.game_price::float AS price,
+        COALESCE(
+          (
+            SELECT MAX(pb.discount_percent)::int
+            FROM promo_banner pb
+            WHERE pb.game_id = g.game_id
+              AND pb.is_active = TRUE
+              AND CURRENT_DATE BETWEEN pb.start_date AND pb.end_date
+          ),
+          0
+        ) AS discount_percent,
         COALESCE(ROUND(AVG(r.review_star)::numeric, 1), 0)::float AS average_rating,
         COUNT(DISTINCT r.review_id)::int AS review_count,
+        COALESCE(
+          (
+            SELECT gi.image_path
+            FROM game_image gi
+            WHERE gi.game_id = g.game_id
+            ORDER BY gi.is_thumbnail DESC, gi.display_order ASC
+            LIMIT 1
+          ),
+          '/assets/images/defaults/default-game-cover.jpg'
+        ) AS thumbnail_url,
         CASE
           WHEN $2::varchar IS NULL THEN FALSE
           ELSE EXISTS (
@@ -240,6 +308,21 @@ export class GameRepository {
     `;
     const result = await this.db.query<GameDetailDbRow>(sql, [gameId, userId ?? null]);
     return result.rows[0] ?? null;
+  }
+
+  public async findImagesByGameId(gameId: string): Promise<GameImageDbRow[]> {
+    const sql = `
+      SELECT
+        image_id,
+        image_path,
+        display_order,
+        is_thumbnail
+      FROM game_image
+      WHERE game_id = $1
+      ORDER BY is_thumbnail DESC, display_order ASC
+    `;
+    const result = await this.db.query<GameImageDbRow>(sql, [gameId]);
+    return result.rows;
   }
 
   public async existsById(gameId: string): Promise<boolean> {

@@ -43,6 +43,16 @@ export class LibraryRepository {
           ),
           'Uncategorized'
         ) AS category,
+        COALESCE(
+          (
+            SELECT gi.image_path
+            FROM game_image gi
+            WHERE gi.game_id = g.game_id
+            ORDER BY gi.is_thumbnail DESC, gi.display_order ASC
+            LIMIT 1
+          ),
+          '/assets/images/defaults/default-game-cover.jpg'
+        ) AS thumbnail_url,
         'Ready'::varchar AS status,
         TO_CHAR(gl.library_added_at, 'YYYY-MM-DD') AS purchased_at
       FROM game_library gl
@@ -76,6 +86,16 @@ export class LibraryRepository {
           ),
           'Uncategorized'
         ) AS category,
+        COALESCE(
+          (
+            SELECT gi.image_path
+            FROM game_image gi
+            WHERE gi.game_id = g.game_id
+            ORDER BY gi.is_thumbnail DESC, gi.display_order ASC
+            LIMIT 1
+          ),
+          '/assets/images/defaults/default-game-cover.jpg'
+        ) AS thumbnail_url,
         TO_CHAR(gl.library_added_at, 'YYYY-MM-DD') AS purchased_at,
         g.game_desc AS description,
         r.review_id,

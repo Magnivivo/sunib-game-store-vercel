@@ -78,11 +78,14 @@ export function calculateCheckoutPricing(
       totalAmount: 0,
     };
   }
+  const discountedPrice =
+    Math.round((licensePrice - (licensePrice * normalizedDiscount) / 100) * 100) /
+    100;
   const discountAmount =
-    Math.round(((licensePrice * normalizedDiscount) / 100) * 100) / 100;
-  const discountedPrice = licensePrice - discountAmount;
-  const taxAmount = Math.round(discountedPrice * TAX_RATE * 100) / 100;
-  const totalAmount = Math.round((discountedPrice + taxAmount) * 100) / 100;
+    Math.round((licensePrice - discountedPrice) * 100) / 100;
+  const totalAmount =
+    Math.round((discountedPrice + discountedPrice * TAX_RATE) * 100) / 100;
+  const taxAmount = Math.round((totalAmount - discountedPrice) * 100) / 100;
 
   return {
     licensePrice,
@@ -601,7 +604,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         game.price,
         game.discountPercent ?? 0
       );
-      const today = new Date().toISOString().slice(0, 10);
+      const now = new Date();
+      const today = now.toISOString().slice(0, 10);
+      const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(
+        now.getMinutes()
+      ).padStart(2, "0")}`;
       return {
         orderId: `ORD-${today.replace(/-/g, "")}-${String(
           state.orders.length + 1 + offset
@@ -609,10 +616,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         gameId: game.gameId,
         gameTitle: game.title,
         publisherName: publisher?.name ?? "Unknown",
+        thumbnailUrl: game.thumbnailUrl,
         amountPaid: pricing.totalAmount,
         paymentMethod,
         status: "PAID",
-        purchasedAt: today,
+        purchasedAt: `${today} ${timeStr}`,
       };
     };
 
@@ -688,9 +696,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             wishlist: wishlistRes
               ? parseBackendWishlist(wishlistRes.data)
               : prev.wishlist.filter((w) => !purchasedGameIds.includes(w.gameId)),
-            orders: ordersRes
-              ? parseBackendOrders(ordersRes.data)
-              : [...createdOrders, ...prev.orders],
+              orders: ordersRes
+                ? parseBackendOrders(ordersRes.data)
+                : [...prev.orders, ...createdOrders].sort(
+                    (a, b) =>
+                      a.purchasedAt.localeCompare(b.purchasedAt) ||
+                      a.orderId.localeCompare(b.orderId)
+                  ),
           }));
 
           return { ok: true, data: createdOrders };
@@ -710,7 +722,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               wishlist: prev.wishlist.filter(
                 (w) => !purchasedGameIds.includes(w.gameId)
               ),
-              orders: [...createdOrders, ...prev.orders],
+              orders: [...prev.orders, ...createdOrders].sort(
+          (a, b) =>
+            a.purchasedAt.localeCompare(b.purchasedAt) ||
+            a.orderId.localeCompare(b.orderId)
+        ),
             }));
           }
           if (err instanceof ApiError) {
@@ -746,7 +762,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         wishlist: prev.wishlist.filter(
           (w) => !purchasedGameIds.includes(w.gameId)
         ),
-        orders: [...createdOrders, ...prev.orders],
+        orders: [...prev.orders, ...createdOrders].sort(
+          (a, b) =>
+            a.purchasedAt.localeCompare(b.purchasedAt) ||
+            a.orderId.localeCompare(b.orderId)
+        ),
       }));
 
       return { ok: true, data: createdOrders };

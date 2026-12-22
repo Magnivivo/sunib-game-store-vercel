@@ -4,7 +4,8 @@ export type GameSortMode =
   | "highest_rated"
   | "newest"
   | "price_asc"
-  | "price_desc";
+  | "price_desc"
+  | "title_asc";
 
 export type UserRole = "USER" | "ADMIN";
 
@@ -31,6 +32,7 @@ export interface CheckoutSummary {
   title: string;
   publisherName: string;
   publisherCountry: string;
+  thumbnailUrl?: string;
   licensePrice: number;
   discountPercent: number;
   discountAmount: number;
@@ -48,6 +50,13 @@ export interface SystemRequirements {
   storage: string;
 }
 
+export interface GameImageItem {
+  imageId: string;
+  imagePath: string;
+  displayOrder: number;
+  isThumbnail: boolean;
+}
+
 export interface Publisher {
   publisherId: string;
   code: string;
@@ -55,6 +64,8 @@ export interface Publisher {
   country: string;
   website: string;
   contactEmail: string;
+  logoUrl?: string;
+  bannerUrl?: string;
   isSdg8Partner: boolean;
   publishedTitlesCount?: number;
   accentColor?: "indigo" | "emerald";
@@ -83,6 +94,9 @@ export interface Game {
   releaseDate?: string;
   averageRating?: number;
   reviewCount?: number;
+  thumbnailUrl?: string;
+  promoImageUrl?: string;
+  images?: GameImageItem[];
   artworkTheme: "teal" | "crimson" | "indigo";
   systemRequirements: SystemRequirements;
   featured?: boolean;
@@ -104,10 +118,36 @@ export interface OrderItem {
   gameId: string;
   gameTitle: string;
   publisherName: string;
+  thumbnailUrl?: string;
   amountPaid: number;
   paymentMethod: PaymentMethod | string;
   status: PaymentStatus;
   purchasedAt: string;
+}
+
+export interface OrderDetail {
+  orderId: string;
+  paymentId: string | null;
+  gameId: string;
+  gameTitle: string;
+  gameCategory: string;
+  thumbnailUrl?: string;
+  publisherId: string;
+  publisherName: string;
+  publisherCountry: string;
+  licensePrice: number;
+  discountPercent: number;
+  discountAmount: number;
+  taxRate: number;
+  taxAmount: number;
+  platformFee: number;
+  amountPaid: number;
+  paymentMethod: string;
+  status: PaymentStatus;
+  purchasedAt: string;
+  paidAt: string | null;
+  buyerUsername: string;
+  buyerEmail: string;
 }
 
 export interface UserProfile {
@@ -122,6 +162,7 @@ export interface UserProfile {
   gender: "M" | "F";
   dateOfBirth: string; // YYYY-MM-DD
   computedAge?: number;
+  avatarUrl?: string;
   memberSince: string; // YYYY-MM-DD
   isVerified: boolean;
   role: UserRole;

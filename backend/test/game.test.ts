@@ -65,6 +65,13 @@ describe('Module 2 & 3a: Storefront & Game Details (/api/games)', () => {
         'gm_03',
         'gm_01',
       ]);
+
+      const titleAsc = await helper.request('/api/games?sort=title_asc');
+      expect(titleAsc.status).toBe(200);
+      expect((titleAsc.json.data as Array<{ title: string }>).map((g) => g.title)).toEqual([
+        'Assassins Creed',
+        'Dota 2',
+      ]);
     });
 
     it('returns 400 Bad Request for invalid filter or sort parameters', async () => {
@@ -118,8 +125,24 @@ describe('Module 2 & 3a: Storefront & Game Details (/api/games)', () => {
         title: 'Assassins Creed',
         tags: ['RPG', 'Singleplayer'],
         price: 500000,
+        discountPercent: 0,
         averageRating: 4,
         reviewCount: 1,
+        thumbnailUrl: '/assets/images/games/gm_03/slide-1.jpg',
+        images: [
+          {
+            imageId: 'img_02',
+            imagePath: '/assets/images/games/gm_03/slide-1.jpg',
+            displayOrder: 1,
+            isThumbnail: true,
+          },
+          {
+            imageId: 'img_03',
+            imagePath: '/assets/images/games/gm_03/slide-2.jpg',
+            displayOrder: 2,
+            isThumbnail: false,
+          },
+        ],
         isInLibrary: false,
         publisher: {
           publisherId: 'pub_02',

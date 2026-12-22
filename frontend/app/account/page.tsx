@@ -413,48 +413,62 @@ function AccountPageContent() {
                       <th className="px-6 py-4">Game</th>
                       <th className="px-6 py-4">Publisher</th>
                       <th className="px-6 py-4">Method</th>
-                      <th className="px-6 py-4">Date</th>
+                      <th className="px-6 py-4">Date &amp; Time (ASC)</th>
                       <th className="px-6 py-4 text-right">Amount</th>
                       <th className="px-6 py-4 text-right">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#343438]">
-                    {orders.map((order) => (
-                      <tr key={order.orderId} className="hover:bg-[#2c2c30]">
-                        <td className="px-6 py-4 font-mono text-xs text-[#d4d4d8]">
-                          {order.orderId}
-                        </td>
-                        <td className="px-6 py-4 font-semibold text-white">
-                          <Link
-                            href={`/games/${order.gameId}`}
-                            className="hover:text-[#a5adff]"
-                          >
-                            {order.gameTitle}
-                          </Link>
-                        </td>
-                        <td className="px-6 py-4 text-[#a1a1aa]">
-                          {order.publisherName}
-                        </td>
-                        <td className="px-6 py-4 text-[#d4d4d8]">
-                          {order.paymentMethod === "credit_card"
-                            ? "Credit Card"
-                            : order.paymentMethod === "e_wallet"
-                              ? "E-Wallet"
-                              : order.paymentMethod}
-                        </td>
-                        <td className="px-6 py-4 text-[#a1a1aa]">
-                          {order.purchasedAt}
-                        </td>
-                        <td className="px-6 py-4 text-right font-bold text-white">
-                          {formatRupiah(order.amountPaid)}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <span className="rounded-full border border-[#1f6b56] bg-[#143d32] px-2.5 py-0.5 text-xs font-semibold text-[#34d399]">
-                            {order.status}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    {[...orders]
+                      .sort(
+                        (a, b) =>
+                          a.purchasedAt.localeCompare(b.purchasedAt) ||
+                          a.orderId.localeCompare(b.orderId)
+                      )
+                      .map((order) => (
+                        <tr key={order.orderId} className="hover:bg-[#2c2c30]">
+                          <td className="px-6 py-4 font-mono text-xs text-[#d4d4d8]">
+                            <Link
+                              href={`/order/games/${order.gameId}`}
+                              className="hover:text-[#a5adff] hover:underline"
+                            >
+                              {order.orderId}
+                            </Link>
+                          </td>
+                          <td className="px-6 py-4 font-semibold text-white">
+                            <Link
+                              href={`/order/games/${order.gameId}`}
+                              className="inline-flex items-center gap-2 hover:text-[#a5adff]"
+                            >
+                              <span>{order.gameTitle}</span>
+                              <span className="text-xs font-normal text-[#8b95f6]">
+                                View receipt →
+                              </span>
+                            </Link>
+                          </td>
+                          <td className="px-6 py-4 text-[#a1a1aa]">
+                            {order.publisherName}
+                          </td>
+                          <td className="px-6 py-4 text-[#d4d4d8]">
+                            {order.paymentMethod === "credit_card"
+                              ? "Credit Card"
+                              : order.paymentMethod === "e_wallet"
+                                ? "E-Wallet"
+                                : order.paymentMethod}
+                          </td>
+                          <td className="px-6 py-4 font-mono text-xs text-[#a1a1aa]">
+                            {order.purchasedAt}
+                          </td>
+                          <td className="px-6 py-4 text-right font-bold text-white">
+                            {formatRupiah(order.amountPaid)}
+                          </td>
+                          <td className="px-6 py-4 text-right">
+                            <span className="rounded-full border border-[#1f6b56] bg-[#143d32] px-2.5 py-0.5 text-xs font-semibold text-[#34d399]">
+                              {order.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
