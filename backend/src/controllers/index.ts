@@ -1,0 +1,10 @@
+export { AdminController } from './admin.controller.js';
+export { AuthController } from './auth.controller.js';
+export { GameController } from './game.controller.js';
+export { HealthController } from './health.controller.js';
+export { LibraryController } from './library.controller.js';
+export { OrderController } from './order.controller.js';
+export { PublisherController } from './publisher.controller.js';
+export { ReviewController } from './review.controller.js';
+export { UserDetailController } from './user-detail.controller.js';
+export { WishlistController } from './wishlist.controller.js';

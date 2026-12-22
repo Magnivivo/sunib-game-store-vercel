@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.*
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+!.env.test.example
+
+# Build & TypeScript outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Logs & diagnostics
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Testing & coverage
+coverage/
+.nyc_output/
+
+# Runtime & local DB/dump files
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.local
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# Editor & OS metadata
+.DS_Store
+Thumbs.db

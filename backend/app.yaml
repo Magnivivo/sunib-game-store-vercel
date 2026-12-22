@@ -1,0 +1,12 @@
+# Wasmer Edge App configuration for Sunib Game Store Backend API
+# Replace `owner` with your Wasmer username (and update [package].name in wasmer.toml to match).
+# Add sensitive variables (DATABASE_URL, JWT_SECRET, BREVO_API_KEY / SMTP_*, CORS_ORIGIN)
+# as Secrets in the Wasmer Dashboard -> App -> Settings -> Secrets.
+kind: wasmer.io/App.v0
+owner: your-wasmer-username
+name: sunib-game-store-api
+package: .
+debug: false
+env:
+  NODE_ENV: "production"
+  JWT_EXPIRES_IN: "7d"
