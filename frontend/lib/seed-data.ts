@@ -9,52 +9,55 @@ import type {
 } from "./types";
 
 /**
- * Initial sample records copied strictly from the exported Figma frames
- * (Finpro_Database.zip). These are temporary UI seed records because
- * backend/src/index.ts is currently empty (0 bytes) in the repository.
- * Replace with live backend calls in lib/api.ts once the backend is pushed.
+ * Initial sample records aligned with backend API JSON field names.
  */
 export const SEED_PUBLISHERS: Publisher[] = [
   {
-    id: "valve",
+    publisherId: "pub_01",
+    code: "VL",
     name: "Valve",
-    initials: "VL",
     country: "USA",
     website: "valve.com",
-    email: "contact@valve.com",
+    contactEmail: "contact@valve.com",
+    isSdg8Partner: true,
     accentColor: "indigo",
   },
   {
-    id: "ubisoft",
+    publisherId: "pub_02",
+    code: "UB",
     name: "Ubisoft",
-    initials: "UB",
     country: "France",
     website: "ubisoft.com",
-    email: "contact@ubisoft.com",
+    contactEmail: "contact@ubisoft.com",
+    isSdg8Partner: true,
     accentColor: "indigo",
   },
   {
-    id: "capcom",
+    publisherId: "pub_03",
+    code: "CP",
     name: "Capcom",
-    initials: "CP",
     country: "Japan",
     website: "capcom.com",
-    email: "contact@capcom.com",
+    contactEmail: "contact@capcom.com",
+    isSdg8Partner: true,
     accentColor: "emerald",
   },
 ];
 
 export const SEED_GAMES: Game[] = [
   {
-    id: "dota-2",
+    gameId: "gm_01",
     title: "Dota 2",
-    shortSubtitle: "MOBA Game",
+    shortDescription: "MOBA Game",
     description:
       "MOBA Game — Every day, millions of players worldwide enter battle as one of over a hundred Dota heroes in a 5v5 team clash.",
     category: "Action",
     tags: ["Action", "MOBA", "Multiplayer"],
-    publisherId: "valve",
+    licenseType: "PC DIGITAL LICENSE",
+    publisherId: "pub_01",
     price: 0,
+    discountPercent: 0,
+    releaseDate: "2026-10-05",
     artworkTheme: "teal",
     systemRequirements: {
       os: "Win 10",
@@ -65,15 +68,18 @@ export const SEED_GAMES: Game[] = [
     },
   },
   {
-    id: "monster-hunter",
+    gameId: "gm_02",
     title: "Monster Hunter",
-    shortSubtitle: "Action RPG",
+    shortDescription: "Action RPG",
     description:
       "Action RPG — Track colossal monsters across living ecosystems, forge gear from every hunt, and battle solo or in co-op expeditions.",
     category: "RPG",
     tags: ["RPG", "Action", "Co-op"],
-    publisherId: "capcom",
+    licenseType: "PC DIGITAL LICENSE",
+    publisherId: "pub_03",
     price: 600000,
+    discountPercent: 0,
+    releaseDate: "2026-10-20",
     artworkTheme: "crimson",
     systemRequirements: {
       os: "Win 10/11",
@@ -84,15 +90,18 @@ export const SEED_GAMES: Game[] = [
     },
   },
   {
-    id: "assassins-creed",
+    gameId: "gm_03",
     title: "Assassins Creed",
-    shortSubtitle: "Action Adventure Game",
+    shortDescription: "Action Adventure Game",
     description:
       "Action Adventure Game — Navigate historically grounded cities with fluid parkour, tactical stealth, and rich narrative missions crafted by Ubisoft. Every purchase directly supports studio creators under Sunib Game Store's SDG 8 transparent storefront.",
     category: "Action",
     tags: ["Action", "Singleplayer"],
-    publisherId: "ubisoft",
+    licenseType: "PC DIGITAL LICENSE",
+    publisherId: "pub_02",
     price: 500000,
+    discountPercent: 0,
+    releaseDate: "2026-11-01",
     artworkTheme: "indigo",
     featured: true,
     systemRequirements: {
@@ -107,28 +116,25 @@ export const SEED_GAMES: Game[] = [
 
 export const SEED_REVIEWS: Review[] = [
   {
-    id: "rev-dota-johndoe",
-    gameId: "dota-2",
+    reviewId: "rev_01",
+    gameId: "gm_01",
     username: "johndoe",
-    initials: "JD",
     rating: 5,
     comment: "Game sangat seru!",
     createdAt: "2026-11-16",
   },
   {
-    id: "rev-mh-janesmith",
-    gameId: "monster-hunter",
+    reviewId: "rev_02",
+    gameId: "gm_02",
     username: "janesmith",
-    initials: "JS",
     rating: 5,
     comment: "Pertarungan boss sangat epik.",
     createdAt: "2026-11-20",
   },
   {
-    id: "rev-ac-janesmith",
-    gameId: "assassins-creed",
+    reviewId: "rev_03",
+    gameId: "gm_03",
     username: "janesmith",
-    initials: "JS",
     rating: 4,
     comment: "Grafik mantap.",
     createdAt: "2026-11-28",
@@ -136,6 +142,7 @@ export const SEED_REVIEWS: Review[] = [
 ];
 
 export const SEED_USER: UserProfile = {
+  userId: "usr_01",
   username: "johndoe",
   firstName: "John",
   lastName: "Doe",
@@ -146,12 +153,13 @@ export const SEED_USER: UserProfile = {
   gender: "M",
   dateOfBirth: "2002-05-14",
   memberSince: "2026-10-01",
-  verified: true,
+  isVerified: true,
+  role: "USER",
 };
 
 export const SEED_LIBRARY: LibraryItem[] = [
   {
-    gameId: "dota-2",
+    gameId: "gm_01",
     purchasedAt: "2026-11-15",
     status: "Ready",
   },
@@ -159,20 +167,20 @@ export const SEED_LIBRARY: LibraryItem[] = [
 
 export const SEED_WISHLIST: WishlistItem[] = [
   {
-    gameId: "assassins-creed",
+    gameId: "gm_03",
     addedAt: "2026-12-01",
   },
 ];
 
 export const SEED_ORDERS: OrderItem[] = [
   {
-    id: "ORD-20261115-001",
-    gameId: "dota-2",
+    orderId: "ORD-20261115-001",
+    gameId: "gm_01",
     gameTitle: "Dota 2",
     publisherName: "Valve",
-    amount: 0,
+    amountPaid: 0,
     paymentMethod: "e_wallet",
-    status: "Paid",
-    createdAt: "2026-11-15",
+    status: "PAID",
+    purchasedAt: "2026-11-15",
   },
 ];

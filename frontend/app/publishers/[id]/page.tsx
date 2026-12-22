@@ -38,7 +38,7 @@ function PublisherProfileContent() {
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(publisher.email);
+      await navigator.clipboard.writeText(publisher.contactEmail);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -70,7 +70,7 @@ function PublisherProfileContent() {
                   : "bg-[#2e3262] text-[#e0e7ff]"
               }`}
             >
-              {publisher.initials}
+              {publisher.code}
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
@@ -109,7 +109,7 @@ function PublisherProfileContent() {
               ) : (
                 <Copy className="h-4 w-4 shrink-0 text-[#a1a1aa]" />
               )}
-              {copied ? "Copied!" : publisher.email}
+              {copied ? "Copied!" : publisher.contactEmail}
             </button>
           </div>
         </section>
@@ -122,7 +122,7 @@ function PublisherProfileContent() {
 
           <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {publishedGames.map((game) => (
-              <GameCard key={game.id} game={game} subtitleMode="genre" />
+              <GameCard key={game.gameId} game={game} subtitleMode="genre" />
             ))}
           </div>
         </section>

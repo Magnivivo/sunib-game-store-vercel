@@ -14,6 +14,9 @@ export interface CheckoutTransactionResult {
   order_id: string;
   game_id: string;
   game_title: string;
+  license_price: number;
+  discount_percent: number;
+  tax_amount: number;
   amount_paid: number;
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;
@@ -21,27 +24,70 @@ export interface CheckoutTransactionResult {
 }
 
 export class OrderRepository {
+  public static readonly TAX_RATE = 0.11;
   private readonly db: DatabaseConfig;
 
   public constructor(db: DatabaseConfig = DatabaseConfig.getInstance()) {
     this.db = db;
   }
 
-  private resolveMethodNameCandidates(paymentMethod: PaymentMethod, price: number): string[] {
+  public static calculatePricing(
+    basePrice: number,
+    discountPercent: number,
+  ): {
+    licensePrice: number;
+    discountPercent: number;
+    discountAmount: number;
+    taxRate: number;
+    taxAmount: number;
+    totalAmount: number;
+  } {
+    const licensePrice = Number(basePrice);
+    const normalizedDiscount = Math.max(0, Math.min(100, Number(discountPercent) || 0));
+    if (licensePrice <= 0) {
+      return {
+        licensePrice: 0,
+        discountPercent: normalizedDiscount,
+        discountAmount: 0,
+        taxRate: OrderRepository.TAX_RATE,
+        taxAmount: 0,
+        totalAmount: 0,
+      };
+    }
+
+    const discountAmount = Math.round(((licensePrice * normalizedDiscount) / 100) * 100) / 100;
+    const discountedPrice = licensePrice - discountAmount;
+    const taxAmount = Math.round(discountedPrice * OrderRepository.TAX_RATE * 100) / 100;
+    const totalAmount = Math.round((discountedPrice + taxAmount) * 100) / 100;
+
+    return {
+      licensePrice,
+      discountPercent: normalizedDiscount,
+      discountAmount,
+      taxRate: OrderRepository.TAX_RATE,
+      taxAmount,
+      totalAmount,
+    };
+  }
+
+  private resolveMethodNameCandidates(
+    paymentMethod: PaymentMethod,
+    paymentDetails: PaymentDetails,
+    price: number,
+  ): string[] {
     if (price === 0) {
       return ['Klaim Gratis', 'QRIS', 'GoPay', 'Credit Card'];
     }
-    switch (paymentMethod) {
-      case 'CREDIT_CARD':
-        return ['Credit Card'];
+    if (paymentMethod === 'credit_card') {
+      return ['Credit Card'];
+    }
+    switch (paymentDetails.provider) {
       case 'QRIS':
-        return ['QRIS'];
-      case 'GOPAY':
-      case 'E_WALLET':
+        return ['QRIS', 'GoPay'];
       case 'OVO':
-        return ['GoPay', 'QRIS'];
+      case 'GoPay':
       default:
-        return ['QRIS', 'Credit Card'];
+        return ['GoPay', 'QRIS'];
     }
   }
 
@@ -52,7 +98,17 @@ export class OrderRepository {
         g.game_title AS title,
         p.publisher_name,
         p.publisher_province AS publisher_country,
-        g.game_price::float AS price
+        g.game_price::float AS price,
+        COALESCE(
+          (
+            SELECT MAX(pb.discount_percent)::int
+            FROM promo_banner pb
+            WHERE pb.game_id = g.game_id
+              AND pb.is_active = TRUE
+              AND CURRENT_DATE BETWEEN pb.start_date AND pb.end_date
+          ),
+          0
+        ) AS discount_percent
       FROM game g
       JOIN publisher p ON p.publisher_id = g.publisher_id
       WHERE g.game_id = $1
@@ -78,14 +134,14 @@ export class OrderRepository {
     userId: string,
     gameId: string,
     paymentMethod: PaymentMethod,
-    _paymentDetails: PaymentDetails,
+    paymentDetails: PaymentDetails,
     platformFee: number,
   ): Promise<CheckoutTransactionResult> {
     const client: PoolClient = await this.db.getClient();
     try {
       await client.query('BEGIN');
 
-      // 1. Fetch game and publisher metadata
+      // 1. Fetch game, publisher metadata, and active promo discount
       const gameResult = await client.query<CheckoutGameDbRow>(
         `
           SELECT
@@ -93,7 +149,17 @@ export class OrderRepository {
             g.game_title AS title,
             p.publisher_name,
             p.publisher_province AS publisher_country,
-            g.game_price::float AS price
+            g.game_price::float AS price,
+            COALESCE(
+              (
+                SELECT MAX(pb.discount_percent)::int
+                FROM promo_banner pb
+                WHERE pb.game_id = g.game_id
+                  AND pb.is_active = TRUE
+                  AND CURRENT_DATE BETWEEN pb.start_date AND pb.end_date
+              ),
+              0
+            ) AS discount_percent
           FROM game g
           JOIN publisher p ON p.publisher_id = g.publisher_id
           WHERE g.game_id = $1
@@ -122,8 +188,12 @@ export class OrderRepository {
       }
 
       // 3. Resolve active payment_method row from Neon
-      const licensePrice = Number(game.price);
-      const methodCandidates = this.resolveMethodNameCandidates(paymentMethod, licensePrice);
+      const pricing = OrderRepository.calculatePricing(game.price, game.discount_percent);
+      const methodCandidates = this.resolveMethodNameCandidates(
+        paymentMethod,
+        paymentDetails,
+        pricing.licensePrice,
+      );
       const methodResult = await client.query<{ method_id: string }>(
         `
           SELECT method_id
@@ -140,7 +210,7 @@ export class OrderRepository {
         throw new BadRequestError('Invalid payment method or game already owned.');
       }
 
-      // 4. Create order (trg_before_order_insert calculates discount + tax on Neon)
+      // 4. Create order (trg_before_order_insert calculates identical discount + 11% tax on Neon)
       const orderResult = await client.query<{
         order_id: string;
         amount_paid: number;
@@ -154,7 +224,7 @@ export class OrderRepository {
             total_amount::float AS amount_paid,
             TO_CHAR(ordered_at, 'YYYY-MM-DD') AS purchased_at
         `,
-        [orderId, userId, game.game_id, licensePrice + platformFee],
+        [orderId, userId, game.game_id, pricing.totalAmount + platformFee],
       );
       const orderRow = orderResult.rows[0];
       if (!orderRow) {
@@ -205,6 +275,9 @@ export class OrderRepository {
         order_id: orderRow.order_id,
         game_id: game.game_id,
         game_title: game.title,
+        license_price: pricing.licensePrice,
+        discount_percent: pricing.discountPercent,
+        tax_amount: pricing.taxAmount,
         amount_paid: Number(orderRow.amount_paid),
         payment_method: paymentMethod,
         payment_status: 'PAID',
@@ -222,10 +295,11 @@ export class OrderRepository {
     const sql = `
       SELECT
         o.order_id,
+        o.game_id,
         g.game_title,
         p.publisher_name,
         o.total_amount::float AS amount_paid,
-        COALESCE(pm.method_name, 'CREDIT_CARD') AS payment_method,
+        COALESCE(pm.method_name, 'Credit Card') AS payment_method,
         CASE
           WHEN o.order_status = 'Completed' THEN 'PAID'
           WHEN o.order_status = 'Cancelled' THEN 'FAILED'

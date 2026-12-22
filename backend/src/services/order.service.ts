@@ -35,7 +35,7 @@ export class OrderService {
       throw new ConflictError('You already own this digital license.');
     }
 
-    const licensePrice = Number(game.price);
+    const pricing = OrderRepository.calculatePricing(game.price, game.discount_percent);
     const platformFee = OrderService.PLATFORM_FEE;
 
     return {
@@ -43,9 +43,13 @@ export class OrderService {
       title: game.title,
       publisherName: game.publisher_name,
       publisherCountry: game.publisher_country,
-      licensePrice,
+      licensePrice: pricing.licensePrice,
+      discountPercent: pricing.discountPercent,
+      discountAmount: pricing.discountAmount,
+      taxRate: pricing.taxRate,
+      taxAmount: pricing.taxAmount,
       platformFee,
-      totalAmount: licensePrice + platformFee,
+      totalAmount: pricing.totalAmount + platformFee,
     };
   }
 
@@ -64,6 +68,9 @@ export class OrderService {
       orderId: txResult.order_id,
       gameId: txResult.game_id,
       gameTitle: txResult.game_title,
+      licensePrice: Number(txResult.license_price),
+      discountPercent: Number(txResult.discount_percent),
+      taxAmount: Number(txResult.tax_amount),
       amountPaid: Number(txResult.amount_paid),
       paymentMethod: txResult.payment_method,
       paymentStatus: txResult.payment_status,
@@ -75,6 +82,7 @@ export class OrderService {
     const rows = await this.orderRepository.findHistoryByUserId(userId);
     return rows.map((row) => ({
       orderId: row.order_id,
+      gameId: row.game_id,
       gameTitle: row.game_title,
       publisherName: row.publisher_name,
       amountPaid: Number(row.amount_paid),

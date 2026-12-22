@@ -910,13 +910,17 @@ export class InMemoryDatabaseMock {
     // ORDERS & CHECKOUT
     if (
       sql.includes(
-        'SELECT g.game_id, g.game_title AS title, p.publisher_name, p.publisher_province AS publisher_country, g.game_price::float AS price FROM game g',
+        'SELECT g.game_id, g.game_title AS title, p.publisher_name, p.publisher_province AS publisher_country, g.game_price::float AS price',
       )
     ) {
       const [gameId] = params as [string];
       const g = this.games.find((x) => x.game_id === gameId);
       if (!g) return this.wrap([] as T[]);
       const p = this.publishers.find((x) => x.publisher_id === g.publisher_id)!;
+      const activeDiscounts = this.promoBanners
+        .filter((pb) => pb.game_id === g.game_id && pb.is_active)
+        .map((pb) => pb.discount_percent);
+      const discount_percent = activeDiscounts.length > 0 ? Math.max(...activeDiscounts) : 0;
       return this.wrap([
         {
           game_id: g.game_id,
@@ -924,6 +928,7 @@ export class InMemoryDatabaseMock {
           publisher_name: p.publisher_name,
           publisher_country: p.publisher_province,
           price: g.game_price,
+          discount_percent,
         } as unknown as T,
       ]);
     }
@@ -988,10 +993,11 @@ export class InMemoryDatabaseMock {
           const pm = pay ? this.paymentMethods.find((m) => m.method_id === pay.method_id) : null;
           return {
             order_id: o.order_id,
+            game_id: o.game_id,
             game_title: g.game_title,
             publisher_name: p.publisher_name,
             amount_paid: o.total_amount,
-            payment_method: pm?.method_name ?? 'CREDIT_CARD',
+            payment_method: pm?.method_name ?? 'Credit Card',
             payment_status:
               o.order_status === 'Completed'
                 ? 'PAID'

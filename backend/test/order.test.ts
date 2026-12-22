@@ -16,8 +16,12 @@ describe('Module 6: Single-Game Checkout & Orders (/api/orders)', () => {
   });
 
   describe('GET /api/orders/checkout/:gameId', () => {
-    it('returns pricing breakdown with platformFee = 0', async () => {
+    it('returns pricing breakdown with active promo discount + 11% tax and platformFee = 0', async () => {
       const token = await helper.loginAsUser();
+      // Active promo on gm_03: 10% off 500,000 => 450,000 + 11% tax (49,500) = 499,500
+      const promo = helper.db.promoBanners.find((p) => p.game_id === 'gm_03');
+      if (promo) promo.discount_percent = 10;
+
       const res = await helper.request('/api/orders/checkout/gm_03', { token });
       expect(res.status).toBe(200);
       expect(res.json).toEqual({
@@ -28,8 +32,12 @@ describe('Module 6: Single-Game Checkout & Orders (/api/orders)', () => {
           publisherName: 'Ubisoft',
           publisherCountry: 'France',
           licensePrice: 500000,
+          discountPercent: 10,
+          discountAmount: 50000,
+          taxRate: 0.11,
+          taxAmount: 49500,
           platformFee: 0,
-          totalAmount: 500000,
+          totalAmount: 499500,
         },
       });
     });
@@ -52,24 +60,40 @@ describe('Module 6: Single-Game Checkout & Orders (/api/orders)', () => {
   });
 
   describe('POST /api/orders/checkout', () => {
-    it('returns 400 Bad Request for an unsupported payment method', async () => {
+    it('returns 400 Bad Request for unsupported payment method or raw card number/cvv', async () => {
       const token = await helper.loginAsUser();
-      const res = await helper.request('/api/orders/checkout', {
+
+      const badMethod = await helper.request('/api/orders/checkout', {
         method: 'POST',
         token,
-        body: { gameId: 'gm_03', paymentMethod: 'CRYPTO' },
+        body: { gameId: 'gm_03', paymentMethod: 'crypto' },
       });
-      expect(res.status).toBe(400);
-      expect(res.json).toEqual({
+      expect(badMethod.status).toBe(400);
+      expect(badMethod.json).toEqual({
         success: false,
         message: 'Invalid payment method or game already owned.',
       });
+
+      // PCI-DSS: reject raw cardNumber / cvv fields
+      const rawCardRejected = await helper.request('/api/orders/checkout', {
+        method: 'POST',
+        token,
+        body: {
+          gameId: 'gm_03',
+          paymentMethod: 'credit_card',
+          paymentDetails: {
+            cardholderName: 'John Doe',
+            cardNumberLast4: '4242',
+            cvv: '123',
+          },
+        },
+      });
+      expect(rawCardRejected.status).toBe(400);
     });
 
-    it('executes checkout transaction: creates order, adds to library, and removes from wishlist', async () => {
+    it('executes checkout transaction with credit_card (FE standard), 11% tax, library delivery, and wishlist cleanup', async () => {
       const token = await helper.loginAsUser();
 
-      // Pre-add gm_03 to wishlist to verify transactional cleanup
       await helper.request('/api/wishlist', {
         method: 'POST',
         token,
@@ -81,10 +105,13 @@ describe('Module 6: Single-Game Checkout & Orders (/api/orders)', () => {
         token,
         body: {
           gameId: 'gm_03',
-          paymentMethod: 'CREDIT_CARD',
+          paymentMethod: 'credit_card',
           paymentDetails: {
             cardholderName: 'John Doe',
+            cardBrand: 'Visa',
             cardNumberLast4: '4242',
+            expiryMonth: 12,
+            expiryYear: 2029,
           },
         },
       });
@@ -96,20 +123,25 @@ describe('Module 6: Single-Game Checkout & Orders (/api/orders)', () => {
       expect(checkout.json.data).toMatchObject({
         gameId: 'gm_03',
         gameTitle: 'Assassins Creed',
-        amountPaid: 500000,
-        paymentMethod: 'CREDIT_CARD',
+        licensePrice: 500000,
+        discountPercent: 0,
+        taxAmount: 55000,
+        amountPaid: 555000,
+        paymentMethod: 'credit_card',
         paymentStatus: 'PAID',
       });
 
-      // Wishlist entry removed
       const wishlistAfter = await helper.request('/api/wishlist', { token });
       expect((wishlistAfter.json.data as { totalItems: number }).totalItems).toBe(0);
 
-      // Duplicate purchase attempt returns 409 Conflict
       const repurchase = await helper.request('/api/orders/checkout', {
         method: 'POST',
         token,
-        body: { gameId: 'gm_03', paymentMethod: 'E_WALLET' },
+        body: {
+          gameId: 'gm_03',
+          paymentMethod: 'e_wallet',
+          paymentDetails: { provider: 'GoPay' },
+        },
       });
       expect(repurchase.status).toBe(409);
     });
@@ -121,7 +153,7 @@ describe('Module 6: Single-Game Checkout & Orders (/api/orders)', () => {
       expect(res.status).toBe(401);
     });
 
-    it('returns authenticated user order & payment history', async () => {
+    it('returns authenticated user order & payment history including gameId', async () => {
       const token = await helper.loginAsUser();
       const res = await helper.request('/api/orders/history', { token });
       expect(res.status).toBe(200);
@@ -129,6 +161,7 @@ describe('Module 6: Single-Game Checkout & Orders (/api/orders)', () => {
       expect(res.json.data).toEqual([
         {
           orderId: 'ord_100',
+          gameId: 'gm_01',
           gameTitle: 'Dota 2',
           publisherName: 'Valve',
           amountPaid: 0,

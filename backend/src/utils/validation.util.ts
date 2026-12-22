@@ -94,22 +94,68 @@ export class ValidationSchemas {
     gameId: z.string().trim().min(1, 'gameId is required'),
   });
 
-  public static readonly checkoutSchema = z.object({
-    gameId: z.string().trim().min(1, 'gameId is required'),
-    paymentMethod: z.enum(['CREDIT_CARD', 'E_WALLET', 'GOPAY', 'OVO', 'QRIS']),
-    paymentDetails: z
-      .object({
-        cardholderName: z.string().trim().min(1).max(150).optional(),
-        cardNumberLast4: z
-          .string()
-          .trim()
-          .regex(/^\d{4}$/, 'cardNumberLast4 must be 4 digits')
-          .optional(),
-        provider: z.string().trim().min(1).max(50).optional(),
-        phoneNumber: z.string().trim().min(6).max(30).optional(),
-      })
-      .optional(),
-  });
+  public static readonly checkoutSchema = z
+    .object({
+      gameId: z.string().trim().min(1, 'gameId is required'),
+      paymentMethod: z
+        .string()
+        .trim()
+        .transform((value) => value.toLowerCase())
+        .pipe(z.enum(['credit_card', 'e_wallet'])),
+      paymentDetails: z
+        .object({
+          cardholderName: z.string().trim().min(2).max(150).optional(),
+          cardBrand: z.enum(['Visa', 'Mastercard', 'Amex', 'JCB', 'Other']).optional(),
+          cardNumberLast4: z
+            .string()
+            .trim()
+            .regex(/^\d{4}$/, 'cardNumberLast4 must be 4 digits')
+            .optional(),
+          expiryMonth: z.number().int().min(1).max(12).optional(),
+          expiryYear: z.number().int().min(2024).max(2100).optional(),
+          provider: z.enum(['GoPay', 'OVO', 'QRIS']).optional(),
+          phoneNumber: z.string().trim().min(6).max(30).optional(),
+        })
+        .strict()
+        .optional(),
+    })
+    .superRefine((data, ctx) => {
+      if (data.paymentMethod === 'credit_card') {
+        if (!data.paymentDetails?.cardholderName) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Cardholder name is required for credit card payments.',
+            path: ['paymentDetails', 'cardholderName'],
+          });
+        }
+        if (!data.paymentDetails?.cardNumberLast4) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Last 4 digits of card number are required for credit card payments.',
+            path: ['paymentDetails', 'cardNumberLast4'],
+          });
+        }
+        if (
+          data.paymentDetails?.expiryMonth !== undefined &&
+          data.paymentDetails?.expiryYear !== undefined
+        ) {
+          const now = new Date();
+          const currentYear = now.getFullYear();
+          const currentMonth = now.getMonth() + 1;
+          if (
+            data.paymentDetails.expiryYear < currentYear ||
+            (data.paymentDetails.expiryYear === currentYear &&
+              data.paymentDetails.expiryMonth < currentMonth)
+          ) {
+            ctx.addIssue({
+              code: 'custom',
+              message: 'Credit card has expired.',
+              path: ['paymentDetails', 'expiryYear'],
+            });
+          }
+        }
+      }
+    });
 
   public static readonly libraryQuerySchema = z.object({
     search: z.string().trim().optional(),

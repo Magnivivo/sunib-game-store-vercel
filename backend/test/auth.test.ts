@@ -43,7 +43,7 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
       });
     });
 
-    it('returns 201 Created and dispatches a 6-digit OTP with 180s cooldown', async () => {
+    it('returns 201 Created with accessToken and dispatches a 6-digit OTP with 180s cooldown', async () => {
       const res = await helper.request('/api/auth/register', {
         method: 'POST',
         body: validPayload,
@@ -51,9 +51,12 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
       expect(res.status).toBe(201);
       expect(res.json.success).toBe(true);
       expect(res.json.message).toContain(validPayload.email);
-      expect(res.json.data).toMatchObject({
+      const data = res.json.data as Record<string, unknown>;
+      expect(typeof data.accessToken).toBe('string');
+      expect(data).toMatchObject({
         username: 'newplayer',
         email: 'newplayer@sunib.ac.id',
+        role: 'USER',
         isVerified: false,
         cooldownSeconds: 180,
         expiresInSeconds: 180,
@@ -127,8 +130,8 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
       expect(res.json.success).toBe(false);
     });
 
-    it('verifies a newly registered account with its 6-digit OTP and rejects invalid codes', async () => {
-      await helper.request('/api/auth/register', {
+    it('verifies a newly registered account directly using register accessToken and rejects invalid codes', async () => {
+      const reg = await helper.request('/api/auth/register', {
         method: 'POST',
         body: {
           username: 'otpuser',
@@ -144,7 +147,8 @@ describe('Module 1: Authentication & Security (/api/auth)', () => {
           confirmPassword: 'password123',
         },
       });
-      const token = await helper.login('otpuser', 'password123');
+      const token = (reg.json.data as { accessToken: string }).accessToken;
+      expect(typeof token).toBe('string');
 
       const badOtp = await helper.request('/api/auth/verify-email', {
         method: 'POST',

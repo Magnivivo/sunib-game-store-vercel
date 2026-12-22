@@ -6,8 +6,65 @@ import { ArrowLeft, CheckCircle2, Lock } from "lucide-react";
 import { Suspense, useState } from "react";
 import { SunibLogo } from "@/components/SunibLogo";
 import { formatPrice, formatRupiah, getInitials } from "@/lib/format";
-import { useStore } from "@/lib/store";
-import type { PaymentMethod } from "@/lib/types";
+import { calculateCheckoutPricing, useStore } from "@/lib/store";
+import type {
+  CardBrand,
+  PaymentDetails,
+  PaymentMethod,
+  WalletProvider,
+} from "@/lib/types";
+
+function detectCardBrand(digits: string): CardBrand {
+  if (/^4/.test(digits)) return "Visa";
+  if (/^(5[1-5]|2[2-7])/.test(digits)) return "Mastercard";
+  if (/^3[47]/.test(digits)) return "Amex";
+  if (/^35/.test(digits)) return "JCB";
+  return "Other";
+}
+
+function formatCardNumberDisplay(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 19);
+  return digits.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
+}
+
+function isValidLuhn(digits: string): boolean {
+  if (digits.length < 13 || digits.length > 19) return false;
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = digits.length - 1; i >= 0; i -= 1) {
+    let digit = Number(digits[i]);
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+
+function formatExpiryDisplay(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+}
+
+function parseExpiry(
+  expiry: string
+): { month: number; year: number } | null {
+  const match = /^(\d{2})\/(\d{2})$/.exec(expiry.trim());
+  if (!match) return null;
+  const month = Number(match[1]);
+  const year = 2000 + Number(match[2]);
+  if (month < 1 || month > 12) return null;
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  if (year < currentYear || (year === currentYear && month < currentMonth)) {
+    return null;
+  }
+  return { month, year };
+}
 
 function CheckoutContent() {
   const params = useParams<{ id: string }>();
@@ -17,12 +74,17 @@ function CheckoutContent() {
   const game = getGame(gameId);
   const publisher = game ? getPublisher(game.publisherId) : undefined;
 
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("credit_card");
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>("credit_card");
   const [cardholderName, setCardholderName] = useState(
     `${user.firstName} ${user.lastName}`.trim()
   );
-  const [cardNumber, setCardNumber] = useState("4242 •••• •••• 4242");
-  const [walletProvider, setWalletProvider] = useState<"GoPay" | "OVO" | "QRIS">("GoPay");
+  const [cardNumber, setCardNumber] = useState("");
+  const [cardExpiry, setCardExpiry] = useState("");
+  const [cardCvv, setCardCvv] = useState("");
+  const [walletProvider, setWalletProvider] = useState<WalletProvider>("GoPay");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [paidAmount, setPaidAmount] = useState<number | null>(null);
   const [paidSuccess, setPaidSuccess] = useState(false);
 
   if (!game) {
@@ -39,11 +101,61 @@ function CheckoutContent() {
     );
   }
 
+  // Matches Neon DB trigger: fn_calculate_price_with_tax(base_price, active_discount, 0.11)
+  const pricing = calculateCheckoutPricing(
+    game.price,
+    game.discountPercent ?? 0
+  );
+  const cardDigits = cardNumber.replace(/\D/g, "");
+  const detectedBrand = cardDigits.length >= 2 ? detectCardBrand(cardDigits) : null;
+
   const handlePay = (e: React.FormEvent) => {
     e.preventDefault();
-    const order = purchaseGame(game.id, paymentMethod);
+    setErrorMessage("");
+
+    let paymentDetails: PaymentDetails;
+
+    if (paymentMethod === "credit_card") {
+      const cleanName = cardholderName.trim();
+      if (cleanName.length < 2) {
+        setErrorMessage("Please enter a valid cardholder name.");
+        return;
+      }
+      if (!isValidLuhn(cardDigits)) {
+        setErrorMessage("Please enter a valid credit card number (Luhn check failed).");
+        return;
+      }
+      const parsedExp = parseExpiry(cardExpiry);
+      if (!parsedExp) {
+        setErrorMessage("Please enter a valid, non-expired expiry date (MM/YY).");
+        return;
+      }
+      const cleanCvv = cardCvv.replace(/\D/g, "");
+      if (cleanCvv.length < 3 || cleanCvv.length > 4) {
+        setErrorMessage("Please enter a valid 3 or 4 digit CVV.");
+        return;
+      }
+
+      // PCI-DSS safe payload: strip full PAN & CVV before sending to backend
+      paymentDetails = {
+        cardholderName: cleanName,
+        cardBrand: detectCardBrand(cardDigits),
+        cardNumberLast4: cardDigits.slice(-4),
+        expiryMonth: parsedExp.month,
+        expiryYear: parsedExp.year,
+      };
+    } else {
+      paymentDetails = {
+        provider: walletProvider,
+      };
+    }
+
+    const order = purchaseGame(game.gameId, paymentMethod, paymentDetails);
     if (order) {
+      setPaidAmount(order.amountPaid);
       setPaidSuccess(true);
+    } else {
+      setErrorMessage("You already own this digital license.");
     }
   };
 
@@ -53,7 +165,7 @@ function CheckoutContent() {
       <header className="border-b border-[#343438] bg-[#202022]">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Link
-            href={`/games/${game.id}`}
+            href={`/games/${game.gameId}`}
             className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-[#d4d4d8] transition-colors hover:text-white sm:gap-2"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -86,7 +198,9 @@ function CheckoutContent() {
         <div className="mt-6 grid grid-cols-1 gap-6 sm:mt-8 sm:gap-7 md:grid-cols-[1fr_1.35fr]">
           {/* Order Summary */}
           <section className="self-start rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:p-7">
-            <h2 className="text-xl font-bold text-white sm:text-2xl">Order Summary</h2>
+            <h2 className="text-xl font-bold text-white sm:text-2xl">
+              Order Summary
+            </h2>
 
             <div className="mt-6 flex items-center gap-4 rounded-xl border border-[#3a3a3d] bg-[#202022] p-4">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2e3262] text-sm font-bold text-[#e0e7ff]">
@@ -104,7 +218,23 @@ function CheckoutContent() {
               <div className="flex items-center justify-between">
                 <span className="text-[#a1a1aa]">License Price</span>
                 <span className="font-semibold text-white">
-                  {formatRupiah(game.price)}
+                  {formatRupiah(pricing.licensePrice)}
+                </span>
+              </div>
+              {pricing.discountPercent > 0 && (
+                <div className="flex items-center justify-between">
+                  <span className="text-[#34d399]">
+                    Promo Discount ({pricing.discountPercent}%)
+                  </span>
+                  <span className="font-semibold text-[#34d399]">
+                    -{formatRupiah(pricing.discountAmount)}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-[#a1a1aa]">Tax (PPN 11%)</span>
+                <span className="font-semibold text-white">
+                  {formatRupiah(pricing.taxAmount)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -116,7 +246,7 @@ function CheckoutContent() {
             <div className="mt-5 flex items-baseline justify-between">
               <span className="text-sm font-bold text-white">Total Amount</span>
               <span className="text-3xl font-extrabold text-white">
-                {formatRupiah(game.price)}
+                {formatRupiah(pricing.totalAmount)}
               </span>
             </div>
           </section>
@@ -137,7 +267,10 @@ function CheckoutContent() {
             <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => setPaymentMethod("credit_card")}
+                onClick={() => {
+                  setPaymentMethod("credit_card");
+                  setErrorMessage("");
+                }}
                 className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
                   paymentMethod === "credit_card"
                     ? "border-[#8b95f6] bg-[#2a2d43]"
@@ -163,7 +296,10 @@ function CheckoutContent() {
 
               <button
                 type="button"
-                onClick={() => setPaymentMethod("e_wallet")}
+                onClick={() => {
+                  setPaymentMethod("e_wallet");
+                  setErrorMessage("");
+                }}
                 className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
                   paymentMethod === "e_wallet"
                     ? "border-[#8b95f6] bg-[#2a2d43]"
@@ -200,27 +336,87 @@ function CheckoutContent() {
                   <input
                     id="cardholder"
                     type="text"
+                    autoComplete="cc-name"
                     required
+                    placeholder="Name on card"
                     value={cardholderName}
                     onChange={(e) => setCardholderName(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
                 </div>
                 <div>
-                  <label
-                    htmlFor="cardnumber"
-                    className="block text-xs font-semibold text-[#e4e4e7]"
-                  >
-                    Card Number
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="cardnumber"
+                      className="block text-xs font-semibold text-[#e4e4e7]"
+                    >
+                      Card Number
+                    </label>
+                    {detectedBrand && (
+                      <span className="text-xs font-semibold text-[#a5adff]">
+                        {detectedBrand}
+                      </span>
+                    )}
+                  </div>
                   <input
                     id="cardnumber"
                     type="text"
+                    inputMode="numeric"
+                    autoComplete="cc-number"
                     required
+                    placeholder="4242 4242 4242 4242"
                     value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 text-base text-white outline-none focus:border-[#8b95f6] sm:text-sm"
+                    onChange={(e) =>
+                      setCardNumber(formatCardNumberDisplay(e.target.value))
+                    }
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 font-mono text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
                   />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="cardexpiry"
+                      className="block text-xs font-semibold text-[#e4e4e7]"
+                    >
+                      Expiry Date (MM/YY)
+                    </label>
+                    <input
+                      id="cardexpiry"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="cc-exp"
+                      required
+                      placeholder="MM/YY"
+                      maxLength={5}
+                      value={cardExpiry}
+                      onChange={(e) =>
+                        setCardExpiry(formatExpiryDisplay(e.target.value))
+                      }
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 font-mono text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cardcvv"
+                      className="block text-xs font-semibold text-[#e4e4e7]"
+                    >
+                      CVV / CVC
+                    </label>
+                    <input
+                      id="cardcvv"
+                      type="password"
+                      inputMode="numeric"
+                      autoComplete="cc-csc"
+                      required
+                      placeholder="123"
+                      maxLength={4}
+                      value={cardCvv}
+                      onChange={(e) =>
+                        setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))
+                      }
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[#44444a] bg-[#202022] px-4 font-mono text-base text-white placeholder-[#71717a] outline-none focus:border-[#8b95f6] sm:text-sm"
+                    />
+                  </div>
                 </div>
               </div>
             ) : (
@@ -247,20 +443,24 @@ function CheckoutContent() {
               </div>
             )}
 
+            {errorMessage && (
+              <p className="mt-4 text-xs text-[#f87171]">{errorMessage}</p>
+            )}
+
             <button
               type="submit"
               className="mt-7 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#ffd000] text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
             >
               <Lock className="h-4 w-4" />
-              {game.price === 0
+              {pricing.totalAmount === 0
                 ? "Confirm Free License"
-                : `Pay ${formatPrice(game.price)}`}
+                : `Pay ${formatPrice(pricing.totalAmount)}`}
             </button>
           </form>
         </div>
       </main>
 
-      {/* Payment Successful Modal (matches Figma screen 7) */}
+      {/* Payment Successful Modal */}
       {paidSuccess && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
@@ -298,7 +498,7 @@ function CheckoutContent() {
             <div className="mt-5 flex items-center justify-between text-sm">
               <span className="text-[#a1a1aa]">Amount paid</span>
               <span className="text-lg font-extrabold text-white">
-                {formatRupiah(game.price)}
+                {formatRupiah(paidAmount ?? pricing.totalAmount)}
               </span>
             </div>
 
@@ -310,7 +510,7 @@ function CheckoutContent() {
                 Back to Storefront
               </Link>
               <Link
-                href={`/library?game=${game.id}`}
+                href={`/library?game=${game.gameId}`}
                 className="flex h-12 items-center justify-center rounded-xl border border-[#3f3f46] bg-[#202022] text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b]"
               >
                 View My Library

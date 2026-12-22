@@ -59,7 +59,7 @@ export default function AccountPage() {
             </div>
           </div>
 
-          {user.verified ? (
+          {user.isVerified ? (
             <Link
               href="/verify"
               className="inline-flex items-center gap-1.5 rounded-full border border-[#1f6b56] bg-[#143d32] px-4 py-1.5 text-xs font-semibold text-[#34d399]"
@@ -341,9 +341,9 @@ export default function AccountPage() {
                   </thead>
                   <tbody className="divide-y divide-[#343438]">
                     {orders.map((order) => (
-                      <tr key={order.id} className="hover:bg-[#2c2c30]">
+                      <tr key={order.orderId} className="hover:bg-[#2c2c30]">
                         <td className="px-6 py-4 font-mono text-xs text-[#d4d4d8]">
-                          {order.id}
+                          {order.orderId}
                         </td>
                         <td className="px-6 py-4 font-semibold text-white">
                           <Link
@@ -359,13 +359,15 @@ export default function AccountPage() {
                         <td className="px-6 py-4 text-[#d4d4d8]">
                           {order.paymentMethod === "credit_card"
                             ? "Credit Card"
-                            : "E-Wallet"}
+                            : order.paymentMethod === "e_wallet"
+                              ? "E-Wallet"
+                              : order.paymentMethod}
                         </td>
                         <td className="px-6 py-4 text-[#a1a1aa]">
-                          {order.createdAt}
+                          {order.purchasedAt}
                         </td>
                         <td className="px-6 py-4 text-right font-bold text-white">
-                          {formatRupiah(order.amount)}
+                          {formatRupiah(order.amountPaid)}
                         </td>
                         <td className="px-6 py-4 text-right">
                           <span className="rounded-full border border-[#1f6b56] bg-[#143d32] px-2.5 py-0.5 text-xs font-semibold text-[#34d399]">

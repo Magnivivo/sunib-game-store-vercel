@@ -1,10 +1,15 @@
-export type PaymentMethod = 'CREDIT_CARD' | 'E_WALLET' | 'GOPAY' | 'OVO' | 'QRIS';
+export type PaymentMethod = 'credit_card' | 'e_wallet';
+export type WalletProvider = 'GoPay' | 'OVO' | 'QRIS';
+export type CardBrand = 'Visa' | 'Mastercard' | 'Amex' | 'JCB' | 'Other';
 export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
 
 export interface PaymentDetails {
   cardholderName?: string | undefined;
+  cardBrand?: CardBrand | undefined;
   cardNumberLast4?: string | undefined;
-  provider?: string | undefined;
+  expiryMonth?: number | undefined;
+  expiryYear?: number | undefined;
+  provider?: WalletProvider | undefined;
   phoneNumber?: string | undefined;
 }
 
@@ -14,6 +19,10 @@ export interface CheckoutSummaryResponse {
   publisherName: string;
   publisherCountry: string;
   licensePrice: number;
+  discountPercent: number;
+  discountAmount: number;
+  taxRate: number;
+  taxAmount: number;
   platformFee: number;
   totalAmount: number;
 }
@@ -28,6 +37,9 @@ export interface CheckoutResponse {
   orderId: string;
   gameId: string;
   gameTitle: string;
+  licensePrice: number;
+  discountPercent: number;
+  taxAmount: number;
   amountPaid: number;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
@@ -36,6 +48,7 @@ export interface CheckoutResponse {
 
 export interface OrderHistoryItem {
   orderId: string;
+  gameId: string;
   gameTitle: string;
   publisherName: string;
   amountPaid: number;
@@ -50,10 +63,12 @@ export interface CheckoutGameDbRow {
   publisher_name: string;
   publisher_country: string;
   price: number;
+  discount_percent: number;
 }
 
 export interface OrderHistoryDbRow {
   order_id: string;
+  game_id: string;
   game_title: string;
   publisher_name: string;
   amount_paid: number;

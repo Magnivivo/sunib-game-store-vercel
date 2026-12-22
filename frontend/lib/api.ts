@@ -1,47 +1,113 @@
 /**
- * Backend API client configuration.
- *
- * IMPORTANT: At the time this frontend was built, `backend/src/index.ts` in
- * `https://github.com/rffrdsy/Finpro_DatabaseTechnology.git` (commit f5ce332)
- * was empty (0 bytes) with no routes or database schema committed.
- *
- * Therefore, NO backend endpoints are assumed or hardcoded here.
- * Set NEXT_PUBLIC_API_URL in `.env.local` (currently `http://localhost:5005/api`)
- * and connect these typed helpers once the Express backend routes are pushed.
+ * Backend API client configuration with JWT Bearer authentication.
  */
 export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ??
-  "http://localhost:5005/api";
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  "http://localhost:5000/api";
+
+const AUTH_TOKEN_STORAGE_KEY = "sunib_auth_token";
+
+export interface ApiEnvelope<T> {
+  success: boolean;
+  message?: string;
+  data: T;
+}
+
+export interface ApiErrorPayload {
+  success?: boolean;
+  message?: string;
+  errors?: string[];
+  retryAfterSeconds?: number;
+}
+
+export class ApiError extends Error {
+  public readonly status: number;
+  public readonly errors?: string[];
+  public readonly retryAfterSeconds?: number;
+
+  public constructor(
+    message: string,
+    status: number,
+    options?: { errors?: string[]; retryAfterSeconds?: number }
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.errors = options?.errors;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
+  }
+}
+
+export function getAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setAuthToken(token: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token);
+  } catch {
+    // Ignore storage quota errors.
+  }
+}
+
+export function clearAuthToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 export async function apiRequest<T>(
   path: string,
-  init?: RequestInit
-): Promise<T> {
+  init?: RequestInit & { token?: string | null }
+): Promise<ApiEnvelope<T>> {
   const url = `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...init?.headers,
-    },
-    credentials: "include",
-  });
+  const token = init?.token !== undefined ? init.token : getAuthToken();
 
-  if (!response.ok) {
-    const message = await response.text().catch(() => response.statusText);
-    throw new Error(message || `Request failed with status ${response.status}`);
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Content-Type") && init?.body !== undefined) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
-  return response.json() as Promise<T>;
+  const response = await fetch(url, {
+    ...init,
+    headers,
+  });
+
+  let parsedBody: unknown = null;
+  try {
+    parsedBody = await response.json();
+  } catch {
+    parsedBody = null;
+  }
+
+  if (!response.ok) {
+    const errPayload = (parsedBody ?? {}) as ApiErrorPayload;
+    throw new ApiError(
+      errPayload.message || `Request failed with status ${response.status}`,
+      response.status,
+      {
+        errors: errPayload.errors,
+        retryAfterSeconds: errPayload.retryAfterSeconds,
+      }
+    );
+  }
+
+  return parsedBody as ApiEnvelope<T>;
 }
 
-/**
- * Planned integration surface derived strictly from the Figma screens.
- * Wire each function to your friend's exact Express route path & payload
- * once `backend/src/index.ts` is available.
- */
 export const backendApiStatus = {
   baseUrl: API_BASE_URL,
-  connected: false,
-  note: "backend/src/index.ts is currently empty on origin/main (f5ce332). Using local Figma seed state until backend routes are pushed.",
+  authScheme: "Bearer JWT",
 } as const;

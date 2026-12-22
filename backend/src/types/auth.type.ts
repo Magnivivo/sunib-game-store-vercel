@@ -23,9 +23,11 @@ export interface RegisterPayload {
 }
 
 export interface RegisterResponseData {
+  accessToken: string;
   userId: string;
   username: string;
   email: string;
+  role: UserRole;
   isVerified: boolean;
   cooldownSeconds: number;
   expiresInSeconds: number;

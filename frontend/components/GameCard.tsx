@@ -15,8 +15,8 @@ interface GameCardProps {
 export function GameCard({ game, subtitleMode = "publisher" }: GameCardProps) {
   const { getPublisher, getGameRating, isOwned } = useStore();
   const publisher = getPublisher(game.publisherId);
-  const { average, count } = getGameRating(game.id);
-  const owned = isOwned(game.id);
+  const { average, count } = getGameRating(game.gameId);
+  const owned = isOwned(game.gameId);
 
   const labelColor =
     game.artworkTheme === "teal"
@@ -27,7 +27,7 @@ export function GameCard({ game, subtitleMode = "publisher" }: GameCardProps) {
 
   return (
     <Link
-      href={`/games/${game.id}`}
+      href={`/games/${game.gameId}`}
       className="group flex flex-col overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#28282b] transition-all hover:border-[#60606b] hover:shadow-xl"
     >
       {/* Artwork Banner */}
@@ -63,7 +63,7 @@ export function GameCard({ game, subtitleMode = "publisher" }: GameCardProps) {
             {game.title}
           </h4>
           <p className="mt-0.5 truncate text-sm text-[#a1a1aa]">
-            {subtitleMode === "genre" ? game.shortSubtitle : publisher?.name ?? "—"}
+            {subtitleMode === "genre" ? game.shortDescription : publisher?.name ?? "—"}
           </p>
         </div>
 

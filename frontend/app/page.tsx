@@ -9,17 +9,19 @@ import { GameCard } from "@/components/GameCard";
 import { Navbar } from "@/components/Navbar";
 import { formatPrice } from "@/lib/format";
 import { useStore } from "@/lib/store";
-import type { GameCategory } from "@/lib/types";
+import type { GameCategory, GameSortMode } from "@/lib/types";
 
 type PriceFilter = "all" | "free" | "paid";
-type SortMode = "highest_rated" | "price_asc" | "price_desc" | "title";
 
 export default function StorefrontPage() {
-  const { games, publishers, searchQuery, getPublisher, getGameRating } = useStore();
-  const [selectedCategory, setSelectedCategory] = useState<"All" | GameCategory>("All");
+  const { games, publishers, searchQuery, getPublisher, getGameRating } =
+    useStore();
+  const [selectedCategory, setSelectedCategory] = useState<
+    "All" | GameCategory
+  >("All");
   const [showCategories, setShowCategories] = useState(false);
   const [priceFilter, setPriceFilter] = useState<PriceFilter>("all");
-  const [sortMode, setSortMode] = useState<SortMode>("highest_rated");
+  const [sortMode, setSortMode] = useState<GameSortMode>("highest_rated");
 
   const featuredGame = useMemo(
     () => games.find((g) => g.featured) ?? games[0],
@@ -30,7 +32,7 @@ export default function StorefrontPage() {
     : undefined;
 
   const categories = useMemo(
-    () => Array.from(new Set(games.map((g) => g.category))),
+    () => Array.from(new Set(games.map((g) => g.category))).sort(),
     [games]
   );
 
@@ -47,7 +49,8 @@ export default function StorefrontPage() {
         (pub?.country.toLowerCase().includes(q) ?? false);
 
       const matchesCategory =
-        selectedCategory === "All" || game.category === selectedCategory;
+        selectedCategory === "All" ||
+        game.category.toLowerCase() === selectedCategory.toLowerCase();
 
       const matchesPrice =
         priceFilter === "all" ||
@@ -59,13 +62,23 @@ export default function StorefrontPage() {
 
     return [...list].sort((a, b) => {
       if (sortMode === "highest_rated") {
-        return getGameRating(b.id).average - getGameRating(a.id).average;
+        return getGameRating(b.gameId).average - getGameRating(a.gameId).average;
+      }
+      if (sortMode === "newest") {
+        return (b.releaseDate ?? "").localeCompare(a.releaseDate ?? "");
       }
       if (sortMode === "price_asc") return a.price - b.price;
-      if (sortMode === "price_desc") return b.price - a.price;
-      return a.title.localeCompare(b.title);
+      return b.price - a.price;
     });
-  }, [games, searchQuery, selectedCategory, priceFilter, sortMode, getPublisher, getGameRating]);
+  }, [
+    games,
+    searchQuery,
+    selectedCategory,
+    priceFilter,
+    sortMode,
+    getPublisher,
+    getGameRating,
+  ]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
@@ -103,18 +116,18 @@ export default function StorefrontPage() {
               <div className="mt-8 flex flex-col items-start justify-between gap-5 sm:mt-14 sm:gap-6 md:flex-row md:items-end">
                 <div className="max-w-xl">
                   <p className="text-xs font-bold tracking-[0.14em] text-[#a5adff] uppercase">
-                    {featuredGame.category} • PC DIGITAL LICENSE
+                    {featuredGame.category} • {featuredGame.licenseType}
                   </p>
                   <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
                     {featuredGame.title}
                   </h2>
                   <p className="mt-3 text-sm leading-relaxed text-[#d4d4d8] sm:text-base">
-                    {featuredGame.shortSubtitle} — Step into a richly detailed historical world crafted by {featuredPublisher?.name ?? "the studio"} with direct creator support and instant library delivery.
+                    {featuredGame.shortDescription} — Step into a richly detailed historical world crafted by {featuredPublisher?.name ?? "the studio"} with direct creator support and instant library delivery.
                   </p>
                 </div>
 
                 <Link
-                  href={`/games/${featuredGame.id}`}
+                  href={`/games/${featuredGame.gameId}`}
                   className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-[#ffd000] px-7 py-3.5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400] sm:w-auto"
                 >
                   View Game
@@ -200,14 +213,14 @@ export default function StorefrontPage() {
 
               <select
                 value={sortMode}
-                onChange={(e) => setSortMode(e.target.value as SortMode)}
+                onChange={(e) => setSortMode(e.target.value as GameSortMode)}
                 aria-label="Sort games"
                 className="h-9 cursor-pointer rounded-lg border border-[#3f3f46] bg-[#262628] px-3 pr-8 text-base font-medium text-[#f5f5f7] outline-none transition-colors focus:border-[#8b95f6] sm:text-sm"
               >
                 <option value="highest_rated">Highest Rated</option>
+                <option value="newest">Newest Releases</option>
                 <option value="price_asc">Price: Low to High</option>
                 <option value="price_desc">Price: High to Low</option>
-                <option value="title">Title (A–Z)</option>
               </select>
             </div>
           </div>
@@ -233,7 +246,7 @@ export default function StorefrontPage() {
           ) : (
             <div className="mt-7 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filteredGames.map((game) => (
-                <GameCard key={game.id} game={game} />
+                <GameCard key={game.gameId} game={game} />
               ))}
             </div>
           )}
@@ -259,8 +272,8 @@ export default function StorefrontPage() {
           <div className="mt-5 grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-3">
             {publishers.map((pub) => (
               <Link
-                key={pub.id}
-                href={`/publishers/${pub.id}`}
+                key={pub.publisherId}
+                href={`/publishers/${pub.publisherId}`}
                 className="group flex items-center justify-between gap-3 rounded-2xl border border-[#3a3a3d] bg-[#28282b] p-4 transition-colors hover:border-[#60606b] sm:p-5"
               >
                 <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
@@ -271,7 +284,7 @@ export default function StorefrontPage() {
                         : "bg-[#2e3262] text-[#e0e7ff]"
                     }`}
                   >
-                    {pub.initials}
+                    {pub.code}
                   </span>
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="truncate text-base font-bold text-white sm:text-lg">

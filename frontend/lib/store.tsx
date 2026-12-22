@@ -7,7 +7,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { getInitials } from "./format";
+import { clearAuthToken, setAuthToken } from "./api";
 import {
   SEED_GAMES,
   SEED_LIBRARY,
@@ -18,15 +18,65 @@ import {
   SEED_WISHLIST,
 } from "./seed-data";
 import type {
+  CheckoutSummary,
   Game,
   LibraryItem,
   OrderItem,
+  PaymentDetails,
   PaymentMethod,
   Publisher,
   Review,
   UserProfile,
   WishlistItem,
 } from "./types";
+
+const TAX_RATE = 0.11;
+
+export function calculateCheckoutPricing(
+  basePrice: number,
+  discountPercent = 0
+): Pick<
+  CheckoutSummary,
+  | "licensePrice"
+  | "discountPercent"
+  | "discountAmount"
+  | "taxRate"
+  | "taxAmount"
+  | "platformFee"
+  | "totalAmount"
+> {
+  const licensePrice = Number(basePrice) || 0;
+  const normalizedDiscount = Math.max(
+    0,
+    Math.min(100, Number(discountPercent) || 0)
+  );
+  if (licensePrice <= 0) {
+    return {
+      licensePrice: 0,
+      discountPercent: normalizedDiscount,
+      discountAmount: 0,
+      taxRate: TAX_RATE,
+      taxAmount: 0,
+      platformFee: 0,
+      totalAmount: 0,
+    };
+  }
+  const discountAmount =
+    Math.round(((licensePrice * normalizedDiscount) / 100) * 100) / 100;
+  const discountedPrice = licensePrice - discountAmount;
+  const taxAmount = Math.round(discountedPrice * TAX_RATE * 100) / 100;
+  const totalAmount = Math.round((discountedPrice + taxAmount) * 100) / 100;
+
+  return {
+    licensePrice,
+    discountPercent: normalizedDiscount,
+    discountAmount,
+    taxRate: TAX_RATE,
+    taxAmount,
+    platformFee: 0,
+    totalAmount,
+  };
+}
 
 interface StoreState {
   isAuthenticated: boolean;
@@ -50,16 +100,32 @@ interface StoreContextValue extends StoreState {
   isWishlisted: (gameId: string) => boolean;
   toggleWishlist: (gameId: string) => void;
   removeFromWishlist: (gameId: string) => void;
-  purchaseGame: (gameId: string, paymentMethod: PaymentMethod) => OrderItem | null;
+  purchaseGame: (
+    gameId: string,
+    paymentMethod: PaymentMethod,
+    paymentDetails?: PaymentDetails
+  ) => OrderItem | null;
   postReview: (gameId: string, rating: number, comment: string) => Review | null;
-  updateProfile: (patch: Partial<Omit<UserProfile, "email" | "memberSince" | "verified">>) => void;
+  editReview: (
+    gameId: string,
+    reviewId: string,
+    rating: number,
+    comment: string
+  ) => Review | null;
+  deleteReview: (gameId: string, reviewId: string) => boolean;
+  updateProfile: (
+    patch: Partial<Omit<UserProfile, "email" | "memberSince" | "isVerified" | "role">>
+  ) => void;
   verifyAccount: () => void;
-  login: (identifier: string) => void;
-  signUp: (data: Omit<UserProfile, "memberSince" | "verified">) => void;
+  login: (identifier: string, accessToken?: string) => void;
+  signUp: (
+    data: Omit<UserProfile, "memberSince" | "isVerified" | "role">,
+    accessToken?: string
+  ) => void;
   logout: () => void;
 }
 
-const STORAGE_KEY = "sunib_game_store_state_v1";
+const STORAGE_KEY = "sunib_game_store_state_v2";
 
 const DEFAULT_STATE: StoreState = {
   isAuthenticated: true,
@@ -144,10 +210,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<StoreContextValue>(() => {
     const getPublisher = (publisherId: string) =>
-      state.publishers.find((p) => p.id === publisherId);
+      state.publishers.find((p) => p.publisherId === publisherId);
 
     const getGame = (gameId: string) =>
-      state.games.find((g) => g.id === gameId);
+      state.games.find((g) => g.gameId === gameId);
 
     const getGameReviews = (gameId: string) =>
       state.reviews
@@ -199,34 +265,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     const purchaseGame = (
       gameId: string,
-      paymentMethod: PaymentMethod
+      paymentMethod: PaymentMethod,
+      _paymentDetails?: PaymentDetails
     ): OrderItem | null => {
-      const game = state.games.find((g) => g.id === gameId);
+      const game = state.games.find((g) => g.gameId === gameId);
       if (!game) return null;
-      const publisher = state.publishers.find((p) => p.id === game.publisherId);
+      if (state.library.some((l) => l.gameId === gameId)) return null;
+
+      const publisher = state.publishers.find(
+        (p) => p.publisherId === game.publisherId
+      );
+      const pricing = calculateCheckoutPricing(
+        game.price,
+        game.discountPercent ?? 0
+      );
       const today = new Date().toISOString().slice(0, 10);
       const order: OrderItem = {
-        id: `ORD-${today.replace(/-/g, "")}-${String(state.orders.length + 1).padStart(3, "0")}`,
-        gameId: game.id,
+        orderId: `ORD-${today.replace(/-/g, "")}-${String(
+          state.orders.length + 1
+        ).padStart(3, "0")}`,
+        gameId: game.gameId,
         gameTitle: game.title,
         publisherName: publisher?.name ?? "Unknown",
-        amount: game.price,
+        amountPaid: pricing.totalAmount,
         paymentMethod,
-        status: "Paid",
-        createdAt: today,
+        status: "PAID",
+        purchasedAt: today,
       };
 
-      setState((prev) => {
-        const alreadyOwned = prev.library.some((l) => l.gameId === gameId);
-        return {
-          ...prev,
-          library: alreadyOwned
-            ? prev.library
-            : [{ gameId, purchasedAt: today, status: "Ready" }, ...prev.library],
-          wishlist: prev.wishlist.filter((w) => w.gameId !== gameId),
-          orders: [order, ...prev.orders],
-        };
-      });
+      setState((prev) => ({
+        ...prev,
+        library: [
+          { gameId, purchasedAt: today, status: "Ready" },
+          ...prev.library,
+        ],
+        wishlist: prev.wishlist.filter((w) => w.gameId !== gameId),
+        orders: [order, ...prev.orders],
+      }));
 
       return order;
     };
@@ -237,31 +312,85 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       comment: string
     ): Review | null => {
       const trimmed = comment.trim();
+      if (!state.isAuthenticated) return null;
+      if (!state.library.some((item) => item.gameId === gameId)) return null;
+      if (
+        state.reviews.some(
+          (r) => r.gameId === gameId && r.username === state.user.username
+        )
+      ) {
+        return null;
+      }
       if (!trimmed || rating < 1 || rating > 5) return null;
+
       const today = new Date().toISOString().slice(0, 10);
       const review: Review = {
-        id: `rev-${gameId}-${Date.now()}`,
+        reviewId: `rev_${gameId}_${Date.now()}`,
         gameId,
         username: state.user.username,
-        initials: getInitials(`${state.user.firstName} ${state.user.lastName}`),
         rating,
         comment: trimmed,
         createdAt: today,
       };
       setState((prev) => ({
         ...prev,
-        reviews: [
-          review,
-          ...prev.reviews.filter(
-            (r) => !(r.gameId === gameId && r.username === prev.user.username)
-          ),
-        ],
+        reviews: [review, ...prev.reviews],
       }));
       return review;
     };
 
+    const editReview = (
+      gameId: string,
+      reviewId: string,
+      rating: number,
+      comment: string
+    ): Review | null => {
+      const trimmed = comment.trim();
+      if (!state.isAuthenticated) return null;
+      if (!state.library.some((item) => item.gameId === gameId)) return null;
+      if (!trimmed || rating < 1 || rating > 5) return null;
+
+      const existing = state.reviews.find(
+        (r) => r.gameId === gameId && r.reviewId === reviewId
+      );
+      if (!existing || existing.username !== state.user.username) {
+        return null;
+      }
+
+      const updated: Review = {
+        ...existing,
+        rating,
+        comment: trimmed,
+      };
+      setState((prev) => ({
+        ...prev,
+        reviews: prev.reviews.map((r) =>
+          r.reviewId === reviewId ? updated : r
+        ),
+      }));
+      return updated;
+    };
+
+    const deleteReview = (gameId: string, reviewId: string): boolean => {
+      if (!state.isAuthenticated) return false;
+      const existing = state.reviews.find(
+        (r) => r.gameId === gameId && r.reviewId === reviewId
+      );
+      if (!existing || existing.username !== state.user.username) {
+        return false;
+      }
+
+      setState((prev) => ({
+        ...prev,
+        reviews: prev.reviews.filter((r) => r.reviewId !== reviewId),
+      }));
+      return true;
+    };
+
     const updateProfile = (
-      patch: Partial<Omit<UserProfile, "email" | "memberSince" | "verified">>
+      patch: Partial<
+        Omit<UserProfile, "email" | "memberSince" | "isVerified" | "role">
+      >
     ) => {
       setState((prev) => ({
         ...prev,
@@ -272,11 +401,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const verifyAccount = () => {
       setState((prev) => ({
         ...prev,
-        user: { ...prev.user, verified: true },
+        user: { ...prev.user, isVerified: true },
       }));
     };
 
-    const login = (identifier: string) => {
+    const login = (identifier: string, accessToken?: string) => {
+      if (accessToken) {
+        setAuthToken(accessToken);
+      }
       setState((prev) => {
         const clean = identifier.trim();
         const isEmail = clean.includes("@");
@@ -296,7 +428,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
     };
 
-    const signUp = (data: Omit<UserProfile, "memberSince" | "verified">) => {
+    const signUp = (
+      data: Omit<UserProfile, "memberSince" | "isVerified" | "role">,
+      accessToken?: string
+    ) => {
+      if (accessToken) {
+        setAuthToken(accessToken);
+      }
       const today = new Date().toISOString().slice(0, 10);
       setState((prev) => ({
         ...prev,
@@ -305,12 +443,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           ...data,
           username: data.username.replace(/^@/, ""),
           memberSince: today,
-          verified: false,
+          isVerified: false,
+          role: "USER",
         },
       }));
     };
 
     const logout = () => {
+      clearAuthToken();
       setState((prev) => ({ ...prev, isAuthenticated: false }));
     };
 
@@ -327,6 +467,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       removeFromWishlist,
       purchaseGame,
       postReview,
+      editReview,
+      deleteReview,
       updateProfile,
       verifyAccount,
       login,

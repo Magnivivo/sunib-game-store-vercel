@@ -165,10 +165,19 @@ export class AuthService {
 
     RateLimiterMiddleware.recordEmailVerificationSent(createdUser.email);
 
-    return {
+    const accessToken = this.signAccessToken({
       userId: createdUser.user_id,
       username: createdUser.username,
       email: createdUser.email,
+      role: createdUser.role,
+    });
+
+    return {
+      accessToken,
+      userId: createdUser.user_id,
+      username: createdUser.username,
+      email: createdUser.email,
+      role: createdUser.role,
       isVerified: createdUser.is_verified,
       cooldownSeconds: AuthService.OTP_TTL_SECONDS,
       expiresInSeconds: AuthService.OTP_TTL_SECONDS,

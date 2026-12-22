@@ -23,7 +23,7 @@ export default function WishlistPage() {
     );
 
   const subtotal = items.reduce((acc, item) => acc + item.game.price, 0);
-  const firstGameId = items[0]?.game.id;
+  const firstGameId = items[0]?.game.gameId;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
@@ -61,12 +61,12 @@ export default function WishlistPage() {
                 const pub = getPublisher(game.publisherId);
                 return (
                   <article
-                    key={game.id}
+                    key={game.gameId}
                     className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5"
                   >
                     <div className="flex w-full flex-col gap-3.5 sm:w-auto sm:flex-row sm:items-center sm:gap-5">
                       <Link
-                        href={`/games/${game.id}`}
+                        href={`/games/${game.gameId}`}
                         className="relative flex h-24 w-full shrink-0 items-end overflow-hidden rounded-xl border border-[#3a3a3d] p-2.5 sm:h-20 sm:w-32"
                       >
                         <GameBannerArt
@@ -81,7 +81,7 @@ export default function WishlistPage() {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
-                            href={`/games/${game.id}`}
+                            href={`/games/${game.gameId}`}
                             className="break-words text-lg font-bold text-white hover:text-[#a5adff]"
                           >
                             {game.title}
@@ -104,14 +104,14 @@ export default function WishlistPage() {
                       </span>
                       <div className="flex items-center gap-2.5 sm:gap-3">
                         <Link
-                          href={`/checkout/${game.id}`}
+                          href={`/checkout/${game.gameId}`}
                           className="rounded-xl bg-[#ffd000] px-5 py-2.5 text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400] sm:px-6"
                         >
                           Buy Now
                         </Link>
                         <button
                           type="button"
-                          onClick={() => removeFromWishlist(game.id)}
+                          onClick={() => removeFromWishlist(game.gameId)}
                           aria-label={`Remove ${game.title} from wishlist`}
                           className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#3f3f46] bg-[#202022] text-[#a1a1aa] transition-colors hover:border-[#ef4444] hover:text-[#f87171]"
                         >

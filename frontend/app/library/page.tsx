@@ -41,14 +41,14 @@ function LibraryContent() {
   }, [library, filterText, getGame, getPublisher]);
 
   const activeEntry =
-    ownedEntries.find((x) => x.game.id === selectedId) ?? ownedEntries[0];
+    ownedEntries.find((x) => x.game.gameId === selectedId) ?? ownedEntries[0];
 
   const activePublisher = activeEntry
     ? getPublisher(activeEntry.game.publisherId)
     : undefined;
 
   const myReview = activeEntry
-    ? getGameReviews(activeEntry.game.id).find(
+    ? getGameReviews(activeEntry.game.gameId).find(
         (r) => r.username === user.username
       )
     : undefined;
@@ -97,13 +97,13 @@ function LibraryContent() {
             <div className="mt-4 flex flex-col gap-2.5">
               {ownedEntries.map(({ entry, game }) => {
                 const pub = getPublisher(game.publisherId);
-                const isSelected = activeEntry?.game.id === game.id;
+                const isSelected = activeEntry?.game.gameId === game.gameId;
                 return (
                   <button
-                    key={game.id}
+                    key={game.gameId}
                     type="button"
                     onClick={() => {
-                      setSelectedId(game.id);
+                      setSelectedId(game.gameId);
                       setLaunchMessage("");
                     }}
                     className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors ${
@@ -189,7 +189,7 @@ function LibraryContent() {
                   </button>
 
                   <Link
-                    href={`/games/${activeEntry.game.id}`}
+                    href={`/games/${activeEntry.game.gameId}`}
                     className="inline-flex items-center gap-2 rounded-xl border border-[#44444a] bg-[#202022] px-5 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b]"
                   >
                     <MessageSquare className="h-4 w-4 text-[#f59e0b]" />

@@ -5,14 +5,19 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, MailCheck, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { SunibLogo } from "@/components/SunibLogo";
+import { ApiError, apiRequest, getAuthToken } from "@/lib/api";
 import { useStore } from "@/lib/store";
+
+const OTP_COOLDOWN_SECONDS = 180; // Matches BE strict 3-minute (180s) OTP expiry & rate limit
 
 export default function VerifyPage() {
   const router = useRouter();
   const { user, verifyAccount } = useStore();
-  const [digits, setDigits] = useState(["4", "8", "2", "9", "1", "5"]);
-  const [secondsLeft, setSecondsLeft] = useState(282); // 04:42 matching Figma
+  const [digits, setDigits] = useState(["", "", "", "", "", ""]);
+  const [secondsLeft, setSecondsLeft] = useState(OTP_COOLDOWN_SECONDS);
   const [message, setMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
 
   useEffect(() => {
@@ -29,7 +34,19 @@ export default function VerifyPage() {
   )}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
   const handleDigitChange = (index: number, raw: string) => {
-    const digit = raw.replace(/\D/g, "").slice(-1);
+    const clean = raw.replace(/\D/g, "");
+    if (clean.length > 1) {
+      const nextDigits = ["", "", "", "", "", ""];
+      for (let i = 0; i < 6; i += 1) {
+        nextDigits[i] = clean[i] ?? "";
+      }
+      setDigits(nextDigits);
+      const focusIdx = Math.min(clean.length, 5);
+      inputRefs.current[focusIdx]?.focus();
+      return;
+    }
+
+    const digit = clean.slice(-1);
     setDigits((prev) => {
       const next = [...prev];
       next[index] = digit;
@@ -46,31 +63,86 @@ export default function VerifyPage() {
     }
   };
 
-  const handleVerify = (e: React.FormEvent) => {
+  const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage("");
+    setMessage("");
+
     if (digits.some((d) => !d)) {
-      setMessage("Please enter all 6 digits.");
+      setErrorMessage("Please enter all 6 digits.");
       return;
     }
-    verifyAccount();
-    router.push("/account");
+
+    const code = digits.join("");
+    const token = getAuthToken();
+
+    setIsSubmitting(true);
+    try {
+      if (token) {
+        await apiRequest<{ isVerified: boolean }>("/auth/verify-email", {
+          method: "POST",
+          body: JSON.stringify({ email: user.email, code }),
+        });
+      }
+      verifyAccount();
+      router.push("/");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Verification code is invalid or has expired.");
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleResend = () => {
-    setSecondsLeft(300);
-    setMessage("A new 6-digit verification code has been requested.");
+  const handleResend = async () => {
+    if (secondsLeft > 0 || isSubmitting) return;
+    setErrorMessage("");
+    setMessage("");
+
+    const token = getAuthToken();
+    try {
+      if (token) {
+        const res = await apiRequest<{
+          rateLimitSeconds: number;
+          cooldownSeconds: number;
+          expiresInSeconds: number;
+        }>("/auth/resend-verification", {
+          method: "POST",
+          body: JSON.stringify({ email: user.email }),
+        });
+        setSecondsLeft(res.data?.cooldownSeconds ?? OTP_COOLDOWN_SECONDS);
+      } else {
+        setSecondsLeft(OTP_COOLDOWN_SECONDS);
+      }
+      setDigits(["", "", "", "", "", ""]);
+      setMessage("A new 6-digit verification code has been sent to your email.");
+    } catch (err) {
+      if (err instanceof ApiError) {
+        if (err.retryAfterSeconds) {
+          setSecondsLeft(err.retryAfterSeconds);
+        }
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Failed to resend verification code.");
+      }
+    }
   };
+
+  const isResendDisabled = secondsLeft > 0 || isSubmitting;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
       <header className="border-b border-[#343438] bg-[#202022]">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-2 px-4 sm:px-6 lg:px-8">
           <Link
-            href="/account"
+            href="/"
             className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-[#d4d4d8] transition-colors hover:text-white sm:gap-2"
           >
             <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Back to Account</span>
+            <span className="hidden sm:inline">Back to Store</span>
             <span className="sm:hidden">Back</span>
           </Link>
 
@@ -127,7 +199,8 @@ export default function VerifyPage() {
                   }}
                   type="text"
                   inputMode="numeric"
-                  maxLength={1}
+                  autoComplete={index === 0 ? "one-time-code" : "off"}
+                  maxLength={6}
                   value={digit}
                   onChange={(e) => handleDigitChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
@@ -138,31 +211,46 @@ export default function VerifyPage() {
             </div>
           </div>
 
+          {errorMessage && (
+            <p className="mt-4 text-xs text-[#f87171]">{errorMessage}</p>
+          )}
           {message && (
             <p className="mt-4 text-xs text-[#34d399]">{message}</p>
           )}
 
           <button
             type="submit"
-            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#ffd000] text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400]"
+            disabled={isSubmitting}
+            className="mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#ffd000] text-sm font-bold text-[#111113] transition-colors hover:bg-[#f5c400] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <ShieldCheck className="h-4 w-4" />
-            Verify &amp; Continue
+            {isSubmitting ? "Verifying..." : "Verify & Continue"}
           </button>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#3a3a3d] pt-5 text-sm">
             <span className="text-[#a1a1aa]">
-              Code expires in{" "}
-              <span className="font-mono font-semibold text-[#e4e4e7]">
-                {formattedTime}
-              </span>
+              {secondsLeft > 0 ? (
+                <>
+                  Code expires in{" "}
+                  <span className="font-mono font-semibold text-[#e4e4e7]">
+                    {formattedTime}
+                  </span>
+                </>
+              ) : (
+                "Code expired — you can request a new code."
+              )}
             </span>
             <button
               type="button"
               onClick={handleResend}
-              className="cursor-pointer font-semibold text-[#9aa3ff] hover:text-[#c7d2fe]"
+              disabled={isResendDisabled}
+              className={`font-semibold transition-colors ${
+                isResendDisabled
+                  ? "cursor-not-allowed text-[#52525b]"
+                  : "cursor-pointer text-[#9aa3ff] hover:text-[#c7d2fe]"
+              }`}
             >
-              Resend Code
+              {secondsLeft > 0 ? `Resend in ${formattedTime}` : "Resend Code"}
             </button>
           </div>
         </form>

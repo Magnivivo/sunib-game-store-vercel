@@ -1,6 +1,44 @@
-export type GameCategory = "Action" | "RPG" | "Strategy" | "Indie";
+export type GameCategory = string;
+
+export type GameSortMode =
+  | "highest_rated"
+  | "newest"
+  | "price_asc"
+  | "price_desc";
+
+export type UserRole = "USER" | "ADMIN";
 
 export type PaymentMethod = "credit_card" | "e_wallet";
+
+export type WalletProvider = "GoPay" | "OVO" | "QRIS";
+
+export type CardBrand = "Visa" | "Mastercard" | "Amex" | "JCB" | "Other";
+
+export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUNDED";
+
+export interface PaymentDetails {
+  cardholderName?: string;
+  cardBrand?: CardBrand;
+  cardNumberLast4?: string;
+  expiryMonth?: number;
+  expiryYear?: number;
+  provider?: WalletProvider;
+  phoneNumber?: string;
+}
+
+export interface CheckoutSummary {
+  gameId: string;
+  title: string;
+  publisherName: string;
+  publisherCountry: string;
+  licensePrice: number;
+  discountPercent: number;
+  discountAmount: number;
+  taxRate: number;
+  taxAmount: number;
+  platformFee: number;
+  totalAmount: number;
+}
 
 export interface SystemRequirements {
   os: string;
@@ -11,34 +49,38 @@ export interface SystemRequirements {
 }
 
 export interface Publisher {
-  id: string;
+  publisherId: string;
+  code: string;
   name: string;
-  initials: string;
   country: string;
   website: string;
-  email: string;
-  accentColor: "indigo" | "emerald";
+  contactEmail: string;
+  isSdg8Partner: boolean;
+  publishedTitlesCount?: number;
+  accentColor?: "indigo" | "emerald";
 }
 
 export interface Review {
-  id: string;
+  reviewId: string;
   gameId: string;
   username: string;
-  initials: string;
   rating: number;
   comment: string;
   createdAt: string;
 }
 
 export interface Game {
-  id: string;
+  gameId: string;
   title: string;
-  shortSubtitle: string;
+  shortDescription: string;
   description: string;
   category: GameCategory;
   tags: string[];
+  licenseType: string;
   publisherId: string;
-  price: number; // IDR integer; 0 = Free
+  price: number; // IDR numeric; 0 = Free
+  discountPercent?: number;
+  releaseDate?: string;
   artworkTheme: "teal" | "crimson" | "indigo";
   systemRequirements: SystemRequirements;
   featured?: boolean;
@@ -56,17 +98,18 @@ export interface WishlistItem {
 }
 
 export interface OrderItem {
-  id: string;
+  orderId: string;
   gameId: string;
   gameTitle: string;
   publisherName: string;
-  amount: number;
-  paymentMethod: PaymentMethod;
-  status: "Paid";
-  createdAt: string;
+  amountPaid: number;
+  paymentMethod: PaymentMethod | string;
+  status: PaymentStatus;
+  purchasedAt: string;
 }
 
 export interface UserProfile {
+  userId?: string;
   username: string;
   firstName: string;
   lastName: string;
@@ -76,6 +119,8 @@ export interface UserProfile {
   country: string;
   gender: "M" | "F";
   dateOfBirth: string; // YYYY-MM-DD
+  computedAge?: number;
   memberSince: string; // YYYY-MM-DD
-  verified: boolean;
+  isVerified: boolean;
+  role: UserRole;
 }
