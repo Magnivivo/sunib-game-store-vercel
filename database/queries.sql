@@ -1,91 +1,105 @@
 -- ============================================================================
--- Sunib Game Store — Reference & Testing SQL Queries
+-- Sunib Game Store — Reference & Testing SQL Queries (Synced with Neon Schema)
 -- ============================================================================
 
--- 1. Browse games with publisher info, average rating, and review count
+-- 1. Browse games with publisher info, primary category, average rating, and review count
 SELECT
   g.game_id,
-  g.title,
-  g.short_description,
-  g.category,
-  g.price,
-  (g.price = 0) AS is_free,
-  COALESCE(ROUND(AVG(r.rating)::numeric, 1), 0)::float AS average_rating,
-  COUNT(r.review_id)::int AS review_count,
+  g.game_title AS title,
+  LEFT(g.game_desc, 120) AS short_description,
+  COALESCE(
+    (
+      SELECT c.category_name
+      FROM game_category gc
+      JOIN category c ON c.category_id = gc.category_id
+      WHERE gc.game_id = g.game_id
+      ORDER BY c.category_name ASC
+      LIMIT 1
+    ),
+    'Uncategorized'
+  ) AS category,
+  g.game_price::float AS price,
+  (g.game_price = 0) AS is_free,
+  COALESCE(ROUND(AVG(r.review_star)::numeric, 1), 0)::float AS average_rating,
+  COUNT(DISTINCT r.review_id)::int AS review_count,
   p.publisher_id,
-  p.name AS publisher_name,
-  p.country AS publisher_country
-FROM games g
-JOIN publishers p ON p.publisher_id = g.publisher_id
-LEFT JOIN reviews r ON r.game_id = g.game_id
+  p.publisher_name,
+  p.publisher_province AS publisher_country
+FROM game g
+JOIN publisher p ON p.publisher_id = g.publisher_id
+LEFT JOIN review r ON r.game_id = g.game_id
 GROUP BY g.game_id, p.publisher_id
-ORDER BY average_rating DESC, g.created_at DESC;
+ORDER BY average_rating DESC, g.release_date DESC;
 
--- 2. Get Featured Hero Game
-SELECT g.*, p.publisher_id, p.name AS publisher_name, p.country AS publisher_country
-FROM games g
-JOIN publishers p ON p.publisher_id = g.publisher_id
-WHERE g.is_featured = TRUE
-ORDER BY g.updated_at DESC
+-- 2. Get Featured Hero Game (from active promo_banner)
+SELECT
+  g.game_id,
+  g.game_title AS title,
+  g.game_desc AS description,
+  g.game_price::float AS price,
+  pb.promo_title,
+  pb.discount_percent,
+  p.publisher_id,
+  p.publisher_name,
+  p.publisher_province AS publisher_country
+FROM promo_banner pb
+JOIN game g ON g.game_id = pb.game_id
+JOIN publisher p ON p.publisher_id = g.publisher_id
+WHERE pb.is_active = TRUE
+ORDER BY pb.display_order ASC
 LIMIT 1;
 
 -- 3. Get Publishers with Published Titles Count
 SELECT
   p.publisher_id,
-  p.code,
-  p.name,
-  p.country,
+  p.publisher_name AS name,
+  p.publisher_province AS country,
   COUNT(g.game_id)::int AS published_titles_count
-FROM publishers p
-LEFT JOIN games g ON g.publisher_id = p.publisher_id
+FROM publisher p
+LEFT JOIN game g ON g.publisher_id = p.publisher_id
 GROUP BY p.publisher_id
-ORDER BY p.name ASC;
+ORDER BY p.publisher_name ASC;
 
--- 4. Get User Wishlist with Subtotal
+-- 4. Get User Wishlist with Game & Publisher Info
 SELECT
   w.game_id,
-  g.title,
-  g.category,
-  p.name AS publisher_name,
-  p.country AS publisher_country,
-  g.price,
-  TO_CHAR(w.added_at, 'YYYY-MM-DD') AS added_at
-FROM wishlists w
-JOIN games g ON g.game_id = w.game_id
-JOIN publishers p ON p.publisher_id = g.publisher_id
-WHERE w.user_id = 'usr_01'
-ORDER BY w.added_at DESC;
+  g.game_title AS title,
+  p.publisher_name,
+  p.publisher_province AS publisher_country,
+  g.game_price::float AS price,
+  TO_CHAR(w.wishlist_added_at, 'YYYY-MM-DD') AS added_at
+FROM wishlist w
+JOIN game g ON g.game_id = w.game_id
+JOIN publisher p ON p.publisher_id = g.publisher_id
+WHERE w.user_id = 'USR001'
+ORDER BY w.wishlist_added_at DESC;
 
 -- 5. Get User Library
 SELECT
-  ul.game_id,
-  g.code,
-  g.title,
-  p.name AS publisher_name,
-  p.country AS publisher_country,
-  g.category,
-  ul.status,
-  TO_CHAR(ul.purchased_at, 'YYYY-MM-DD') AS purchased_at
-FROM user_libraries ul
-JOIN games g ON g.game_id = ul.game_id
-JOIN publishers p ON p.publisher_id = g.publisher_id
-WHERE ul.user_id = 'usr_01'
-ORDER BY ul.purchased_at DESC;
+  gl.game_id,
+  g.game_title AS title,
+  p.publisher_name,
+  p.publisher_province AS publisher_country,
+  TO_CHAR(gl.library_added_at, 'YYYY-MM-DD') AS purchased_at
+FROM game_library gl
+JOIN game g ON g.game_id = gl.game_id
+JOIN publisher p ON p.publisher_id = g.publisher_id
+WHERE gl.user_id = 'USR001'
+ORDER BY gl.library_added_at DESC;
 
 -- 6. Get User Profile with Server-Computed Age
 SELECT
   user_id,
   username,
-  first_name,
-  last_name,
-  surname,
-  email,
-  phone,
-  country,
-  gender,
-  TO_CHAR(date_of_birth, 'YYYY-MM-DD') AS date_of_birth,
-  EXTRACT(YEAR FROM AGE(CURRENT_DATE, date_of_birth))::int AS computed_age,
+  user_fullname,
+  user_email AS email,
+  user_phone AS phone,
+  user_country AS country,
+  user_gender AS gender,
+  TO_CHAR(user_dob, 'YYYY-MM-DD') AS date_of_birth,
+  EXTRACT(YEAR FROM AGE(CURRENT_DATE, user_dob))::int AS computed_age,
   is_verified,
-  TO_CHAR(created_at, 'YYYY-MM-DD') AS member_since
-FROM users
-WHERE user_id = 'usr_01';
+  user_role,
+  TO_CHAR(user_created_at, 'YYYY-MM-DD') AS member_since
+FROM user_table
+WHERE user_id = 'USR001';
