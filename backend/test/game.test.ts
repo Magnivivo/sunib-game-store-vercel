@@ -25,6 +25,8 @@ describe('Module 2 & 3a: Storefront & Game Details (/api/games)', () => {
       expect(games[0]).toMatchObject({
         gameId: 'gm_01',
         title: 'Dota 2',
+        tags: ['Action'],
+        releaseDate: '2026-10-05',
         isFree: true,
         averageRating: 5,
       });
@@ -64,6 +66,13 @@ describe('Module 2 & 3a: Storefront & Game Details (/api/games)', () => {
       expect((priceDesc.json.data as Array<{ gameId: string }>).map((g) => g.gameId)).toEqual([
         'gm_03',
         'gm_01',
+      ]);
+
+      const titleAsc = await helper.request('/api/games?sort=title_asc');
+      expect(titleAsc.status).toBe(200);
+      expect((titleAsc.json.data as Array<{ title: string }>).map((g) => g.title)).toEqual([
+        'Assassins Creed',
+        'Dota 2',
       ]);
     });
 
@@ -118,8 +127,24 @@ describe('Module 2 & 3a: Storefront & Game Details (/api/games)', () => {
         title: 'Assassins Creed',
         tags: ['RPG', 'Singleplayer'],
         price: 500000,
+        discountPercent: 0,
         averageRating: 4,
         reviewCount: 1,
+        thumbnailUrl: '/assets/images/games/gm_03/slide-1.jpg',
+        images: [
+          {
+            imageId: 'img_02',
+            imagePath: '/assets/images/games/gm_03/slide-1.jpg',
+            displayOrder: 1,
+            isThumbnail: true,
+          },
+          {
+            imageId: 'img_03',
+            imagePath: '/assets/images/games/gm_03/slide-2.jpg',
+            displayOrder: 2,
+            isThumbnail: false,
+          },
+        ],
         isInLibrary: false,
         publisher: {
           publisherId: 'pub_02',

@@ -114,4 +114,8 @@ export class RateLimiterMiddleware {
       resetAt: Date.now() + RateLimiterMiddleware.EMAIL_VERIFICATION_WINDOW_SECONDS * 1000,
     });
   }
+
+  public static clearEmailVerificationBuckets(): void {
+    RateLimiterMiddleware.sharedEmailBuckets.clear();
+  }
 }

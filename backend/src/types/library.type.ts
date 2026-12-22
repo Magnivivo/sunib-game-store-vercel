@@ -7,6 +7,7 @@ export interface LibraryGameItem {
   publisherName: string;
   publisherCountry: string;
   category: string;
+  thumbnailUrl: string;
   status: string;
   purchasedAt: string;
 }
@@ -27,6 +28,7 @@ export interface LibraryGameDetailResponse {
   title: string;
   publisherName: string;
   category: string;
+  thumbnailUrl: string;
   purchasedAt: string;
   description: string;
   userReview: LibraryUserReview | null;
@@ -40,6 +42,7 @@ export interface LibraryListDbRow {
   publisher_name: string;
   publisher_country: string;
   category: string;
+  thumbnail_url: string;
   status: string;
   purchased_at: string;
 }
@@ -49,6 +52,7 @@ export interface LibraryDetailDbRow {
   title: string;
   publisher_name: string;
   category: string;
+  thumbnail_url: string;
   purchased_at: string;
   description: string;
   review_id: string | null;

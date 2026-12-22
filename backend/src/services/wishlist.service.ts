@@ -22,6 +22,8 @@ export class WishlistService {
       publisherName: row.publisher_name,
       publisherCountry: row.publisher_country,
       price: Number(row.price),
+      discountPercent: Number(row.discount_percent) || 0,
+      thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       addedAt: row.added_at,
     }));
 

@@ -30,7 +30,14 @@ export class ValidationSchemas {
         .string()
         .regex(dateStringRegex, 'dateOfBirth must be in YYYY-MM-DD format')
         .refine((value) => !Number.isNaN(Date.parse(value)), 'Invalid dateOfBirth'),
-      password: z.string().min(6, 'Password must be at least 6 characters').max(128),
+      password: z
+        .string()
+        .min(8, 'Password must be at least 8 characters')
+        .max(128, 'Password must be at most 128 characters')
+        .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+        .regex(/[a-z]/, 'Password must contain at least one lowercase letter')
+        .regex(/\d/, 'Password must contain at least one number')
+        .regex(/[^A-Za-z0-9]/, 'Password must contain at least one special character'),
       confirmPassword: z.string().min(1, 'Confirm password is required'),
     })
     .refine((data) => data.password === data.confirmPassword, {
@@ -69,7 +76,7 @@ export class ValidationSchemas {
       .trim()
       .optional()
       .transform((value) => (value ? value.toLowerCase() : 'highest_rated'))
-      .pipe(z.enum(['highest_rated', 'newest', 'price_asc', 'price_desc'])),
+      .pipe(z.enum(['highest_rated', 'newest', 'price_asc', 'price_desc', 'title_asc'])),
   });
 
   public static readonly createReviewSchema = z.object({
@@ -94,22 +101,68 @@ export class ValidationSchemas {
     gameId: z.string().trim().min(1, 'gameId is required'),
   });
 
-  public static readonly checkoutSchema = z.object({
-    gameId: z.string().trim().min(1, 'gameId is required'),
-    paymentMethod: z.enum(['CREDIT_CARD', 'E_WALLET', 'GOPAY', 'OVO', 'QRIS']),
-    paymentDetails: z
-      .object({
-        cardholderName: z.string().trim().min(1).max(150).optional(),
-        cardNumberLast4: z
-          .string()
-          .trim()
-          .regex(/^\d{4}$/, 'cardNumberLast4 must be 4 digits')
-          .optional(),
-        provider: z.string().trim().min(1).max(50).optional(),
-        phoneNumber: z.string().trim().min(6).max(30).optional(),
-      })
-      .optional(),
-  });
+  public static readonly checkoutSchema = z
+    .object({
+      gameId: z.string().trim().min(1, 'gameId is required'),
+      paymentMethod: z
+        .string()
+        .trim()
+        .transform((value) => value.toLowerCase())
+        .pipe(z.enum(['credit_card', 'e_wallet'])),
+      paymentDetails: z
+        .object({
+          cardholderName: z.string().trim().min(2).max(150).optional(),
+          cardBrand: z.enum(['Visa', 'Mastercard', 'Amex', 'JCB', 'Other']).optional(),
+          cardNumberLast4: z
+            .string()
+            .trim()
+            .regex(/^\d{4}$/, 'cardNumberLast4 must be 4 digits')
+            .optional(),
+          expiryMonth: z.number().int().min(1).max(12).optional(),
+          expiryYear: z.number().int().min(2024).max(2100).optional(),
+          provider: z.enum(['GoPay', 'OVO', 'QRIS']).optional(),
+          phoneNumber: z.string().trim().min(6).max(30).optional(),
+        })
+        .strict()
+        .optional(),
+    })
+    .superRefine((data, ctx) => {
+      if (data.paymentMethod === 'credit_card') {
+        if (!data.paymentDetails?.cardholderName) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Cardholder name is required for credit card payments.',
+            path: ['paymentDetails', 'cardholderName'],
+          });
+        }
+        if (!data.paymentDetails?.cardNumberLast4) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Last 4 digits of card number are required for credit card payments.',
+            path: ['paymentDetails', 'cardNumberLast4'],
+          });
+        }
+        if (
+          data.paymentDetails?.expiryMonth !== undefined &&
+          data.paymentDetails?.expiryYear !== undefined
+        ) {
+          const now = new Date();
+          const currentYear = now.getFullYear();
+          const currentMonth = now.getMonth() + 1;
+          if (
+            data.paymentDetails.expiryYear < currentYear ||
+            (data.paymentDetails.expiryYear === currentYear &&
+              data.paymentDetails.expiryMonth < currentMonth)
+          ) {
+            ctx.addIssue({
+              code: 'custom',
+              message: 'Credit card has expired.',
+              path: ['paymentDetails', 'expiryYear'],
+            });
+          }
+        }
+      }
+    });
 
   public static readonly libraryQuerySchema = z.object({
     search: z.string().trim().optional(),

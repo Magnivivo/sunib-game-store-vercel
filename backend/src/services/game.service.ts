@@ -23,10 +23,14 @@ export class GameService {
         title: row.title,
         shortDescription: row.short_description,
         category: row.category,
+        tags: Array.isArray(row.tags) ? row.tags : [row.category],
+        releaseDate: row.release_date,
         price: Number(row.price),
+        discountPercent: Number(row.discount_percent) || 0,
         isFree: Number(row.price) === 0,
         averageRating: Number(row.average_rating),
         reviewCount: Number(row.review_count),
+        thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
         publisher: {
           publisherId: row.publisher_id,
           name: row.publisher_name,
@@ -56,6 +60,9 @@ export class GameService {
       licenseType: featured.license_type,
       description: featured.description,
       price: Number(featured.price),
+      discountPercent: Number(featured.discount_percent) || 0,
+      thumbnailUrl: featured.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+      promoImageUrl: featured.promo_image_url || '/assets/images/defaults/default-promo-banner.jpg',
       publisher: {
         publisherId: featured.publisher_id,
         name: featured.publisher_name,
@@ -76,7 +83,11 @@ export class GameService {
   }
 
   public async getGameDetails(gameId: string, userId?: string): Promise<GameDetailResponse> {
-    const row = await this.gameRepository.findById(gameId, userId);
+    const [row, imageRows] = await Promise.all([
+      this.gameRepository.findById(gameId, userId),
+      this.gameRepository.findImagesByGameId(gameId),
+    ]);
+
     if (!row) {
       throw new NotFoundError('Game not found.');
     }
@@ -88,16 +99,27 @@ export class GameService {
       row.gpu !== null &&
       row.storage !== null;
 
+    const images = imageRows.map((img) => ({
+      imageId: img.image_id,
+      imagePath: img.image_path,
+      displayOrder: Number(img.display_order),
+      isThumbnail: Boolean(img.is_thumbnail),
+    }));
+
     return {
       gameId: row.game_id,
       title: row.title,
       category: row.category,
       tags: Array.isArray(row.tags) ? row.tags : [],
+      releaseDate: row.release_date,
       licenseType: row.license_type,
       description: row.description,
       price: Number(row.price),
+      discountPercent: Number(row.discount_percent) || 0,
       averageRating: Number(row.average_rating),
       reviewCount: Number(row.review_count),
+      thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+      images,
       isWishlisted: Boolean(row.is_wishlisted),
       isInLibrary: Boolean(row.is_in_library),
       publisher: {

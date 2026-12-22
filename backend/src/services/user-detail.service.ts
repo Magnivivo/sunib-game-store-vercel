@@ -70,6 +70,7 @@ export class UserDetailService {
       gender: profile.gender,
       dateOfBirth: profile.date_of_birth,
       computedAge: Number(profile.computed_age),
+      avatarUrl: profile.avatar_url || '/assets/images/defaults/default-avatar.png',
       isVerified: Boolean(profile.is_verified),
       memberSince: profile.member_since,
     };

@@ -97,6 +97,14 @@ export interface MockPayment {
   payment_status: 'Pending' | 'Success' | 'Failed';
 }
 
+export interface MockGameImage {
+  image_id: string;
+  game_id: string;
+  image_path: string;
+  display_order: number;
+  is_thumbnail: boolean;
+}
+
 export interface MockLibraryEntry {
   library_id: string;
   user_id: string;
@@ -116,6 +124,7 @@ export class InMemoryDatabaseMock {
   public readonly categories: MockCategory[] = [];
   public readonly gameCategories: Array<{ game_id: string; category_id: string }> = [];
   public readonly games: MockGame[] = [];
+  public readonly gameImages: MockGameImage[] = [];
   public readonly promoBanners: MockPromoBanner[] = [];
   public readonly reviews: MockReview[] = [];
   public readonly wishlists: Array<{
@@ -146,6 +155,7 @@ export class InMemoryDatabaseMock {
     this.categories.length = 0;
     this.gameCategories.length = 0;
     this.games.length = 0;
+    this.gameImages.length = 0;
     this.promoBanners.length = 0;
     this.reviews.length = 0;
     this.wishlists.length = 0;
@@ -265,6 +275,30 @@ export class InMemoryDatabaseMock {
       { game_id: 'gm_03', category_id: 'cat_03' },
     );
 
+    this.gameImages.push(
+      {
+        image_id: 'img_01',
+        game_id: 'gm_01',
+        image_path: '/assets/images/games/gm_01/slide-1.jpg',
+        display_order: 1,
+        is_thumbnail: true,
+      },
+      {
+        image_id: 'img_02',
+        game_id: 'gm_03',
+        image_path: '/assets/images/games/gm_03/slide-1.jpg',
+        display_order: 1,
+        is_thumbnail: true,
+      },
+      {
+        image_id: 'img_03',
+        game_id: 'gm_03',
+        image_path: '/assets/images/games/gm_03/slide-2.jpg',
+        display_order: 2,
+        is_thumbnail: false,
+      },
+    );
+
     this.promoBanners.push({
       promo_id: 'PRM001',
       game_id: 'gm_03',
@@ -314,7 +348,7 @@ export class InMemoryDatabaseMock {
       game_id: 'gm_01',
       total_amount: 0,
       order_status: 'Completed',
-      ordered_at: '2026-11-15',
+      ordered_at: '2026-11-15 09:30',
     });
 
     this.payments.push({
@@ -341,6 +375,20 @@ export class InMemoryDatabaseMock {
       .map((gc) => this.categories.find((c) => c.category_id === gc.category_id)?.category_name)
       .filter((name): name is string => Boolean(name))
       .sort((a, b) => a.localeCompare(b));
+  }
+
+  private getThumbnailForGame(gameId: string): string {
+    const imgs = this.gameImages
+      .filter((img) => img.game_id === gameId)
+      .sort((a, b) => Number(b.is_thumbnail) - Number(a.is_thumbnail) || a.display_order - b.display_order);
+    return imgs[0]?.image_path ?? '/assets/images/defaults/default-game-cover.jpg';
+  }
+
+  private getActiveDiscountForGame(gameId: string): number {
+    const discounts = this.promoBanners
+      .filter((pb) => pb.game_id === gameId && pb.is_active)
+      .map((pb) => pb.discount_percent);
+    return discounts.length > 0 ? Math.max(...discounts) : 0;
   }
 
   private computeAge(dob: string): number {
@@ -548,6 +596,13 @@ export class InMemoryDatabaseMock {
       return this.wrap([] as T[]);
     }
 
+    if (sql.startsWith('UPDATE user_table SET is_verified = FALSE')) {
+      const [userId] = params as [string];
+      const user = this.users.find((u) => u.user_id === userId);
+      if (user) user.is_verified = false;
+      return this.wrap([] as T[]);
+    }
+
     // GAMES
     if (
       sql.includes(
@@ -593,9 +648,13 @@ export class InMemoryDatabaseMock {
           title: g.game_title,
           short_description: g.game_desc.slice(0, 120),
           category: cats[0] ?? 'Uncategorized',
+          tags: cats,
+          release_date: g.release_date,
           price: g.game_price,
+          discount_percent: this.getActiveDiscountForGame(g.game_id),
           average_rating: Number(avg.toFixed(1)),
           review_count: revs.length,
+          thumbnail_url: this.getThumbnailForGame(g.game_id),
           publisher_id: pub.publisher_id,
           publisher_name: pub.publisher_name,
           publisher_country: pub.publisher_province,
@@ -609,7 +668,9 @@ export class InMemoryDatabaseMock {
         };
       });
 
-      if (sql.includes('ORDER BY g.game_price ASC')) {
+      if (sql.includes('ORDER BY g.game_title ASC')) {
+        rows.sort((a, b) => a.title.localeCompare(b.title));
+      } else if (sql.includes('ORDER BY g.game_price ASC')) {
         rows.sort((a, b) => a.price - b.price || a.title.localeCompare(b.title));
       } else if (sql.includes('ORDER BY g.game_price DESC')) {
         rows.sort((a, b) => b.price - a.price || a.title.localeCompare(b.title));
@@ -639,6 +700,9 @@ export class InMemoryDatabaseMock {
           license_type: 'PC DIGITAL LICENSE',
           description: g.game_desc,
           price: g.game_price,
+          discount_percent: activePromo.discount_percent,
+          thumbnail_url: this.getThumbnailForGame(g.game_id),
+          promo_image_url: '/assets/images/promos/banner-1.jpg',
           publisher_id: pub.publisher_id,
           publisher_name: pub.publisher_name,
           publisher_country: pub.publisher_province,
@@ -661,6 +725,9 @@ export class InMemoryDatabaseMock {
           license_type: 'PC DIGITAL LICENSE',
           description: latest.game_desc,
           price: latest.game_price,
+          discount_percent: this.getActiveDiscountForGame(latest.game_id),
+          thumbnail_url: this.getThumbnailForGame(latest.game_id),
+          promo_image_url: '/assets/images/defaults/default-promo-banner.jpg',
           publisher_id: pub.publisher_id,
           publisher_name: pub.publisher_name,
           publisher_country: pub.publisher_province,
@@ -686,11 +753,14 @@ export class InMemoryDatabaseMock {
           title: g.game_title,
           category: cats[0] ?? 'Uncategorized',
           tags: cats,
+          release_date: g.release_date,
           license_type: 'PC DIGITAL LICENSE',
           description: g.game_desc,
           price: g.game_price,
+          discount_percent: this.getActiveDiscountForGame(g.game_id),
           average_rating: Number(avg.toFixed(1)),
           review_count: revs.length,
+          thumbnail_url: this.getThumbnailForGame(g.game_id),
           is_wishlisted: userId
             ? this.wishlists.some((w) => w.user_id === userId && w.game_id === g.game_id)
             : false,
@@ -709,6 +779,74 @@ export class InMemoryDatabaseMock {
       ]);
     }
 
+    if (sql.includes('FROM game_image WHERE game_id = $1')) {
+      const [gameId] = params as [string];
+      const imgs = this.gameImages
+        .filter((img) => img.game_id === gameId)
+        .sort((a, b) => Number(b.is_thumbnail) - Number(a.is_thumbnail) || a.display_order - b.display_order)
+        .map((img) => ({
+          image_id: img.image_id,
+          game_id: img.game_id,
+          image_path: img.image_path,
+          display_order: img.display_order,
+          is_thumbnail: img.is_thumbnail,
+        }));
+      return this.wrap(imgs as unknown as T[]);
+    }
+
+    if (sql.includes('FROM game_image ORDER BY game_id ASC')) {
+      const imgs = [...this.gameImages]
+        .sort(
+          (a, b) =>
+            a.game_id.localeCompare(b.game_id) ||
+            Number(b.is_thumbnail) - Number(a.is_thumbnail) ||
+            a.display_order - b.display_order,
+        )
+        .map((img) => ({
+          image_id: img.image_id,
+          game_id: img.game_id,
+          image_path: img.image_path,
+          display_order: img.display_order,
+          is_thumbnail: img.is_thumbnail,
+        }));
+      return this.wrap(imgs as unknown as T[]);
+    }
+
+    if (
+      sql.includes('FROM publisher WHERE publisher_id = $1 LIMIT 1') &&
+      sql.includes('AS logo_url') &&
+      !sql.includes('publisher_website')
+    ) {
+      const [pubId] = params as [string];
+      const p = this.publishers.find((x) => x.publisher_id === pubId);
+      return this.wrap(
+        (p
+          ? [
+              {
+                publisher_id: p.publisher_id,
+                logo_url: `/assets/images/publishers/logos/${p.publisher_id}.png`,
+                banner_url: `/assets/images/publishers/banners/${p.publisher_id}-banner.jpg`,
+              },
+            ]
+          : []) as unknown as T[],
+      );
+    }
+
+    if (sql.includes('FROM promo_banner WHERE is_active = TRUE')) {
+      const promos = [...this.promoBanners]
+        .filter((pb) => pb.is_active)
+        .sort((a, b) => a.display_order - b.display_order)
+        .map((pb) => ({
+          promo_id: pb.promo_id,
+          game_id: pb.game_id,
+          promo_title: pb.promo_title,
+          promo_image_url: '/assets/images/promos/banner-1.jpg',
+          discount_percent: pb.discount_percent,
+          display_order: pb.display_order,
+        }));
+      return this.wrap(promos as unknown as T[]);
+    }
+
     if (sql === 'SELECT 1 FROM game WHERE game_id = $1 LIMIT 1') {
       const [gameId] = params as [string];
       const exists = this.games.some((g) => g.game_id === gameId);
@@ -723,6 +861,8 @@ export class InMemoryDatabaseMock {
           publisher_id: p.publisher_id,
           name: p.publisher_name,
           country: p.publisher_province,
+          logo_url: `/assets/images/publishers/logos/${p.publisher_id}.png`,
+          banner_url: `/assets/images/publishers/banners/${p.publisher_id}-banner.jpg`,
           published_titles_count: this.games.filter((g) => g.publisher_id === p.publisher_id).length,
         }));
       return this.wrap(rows as unknown as T[]);
@@ -740,6 +880,8 @@ export class InMemoryDatabaseMock {
                 country: p.publisher_province,
                 website: p.publisher_website,
                 contact_email: p.publisher_email,
+                logo_url: `/assets/images/publishers/logos/${p.publisher_id}.png`,
+                banner_url: `/assets/images/publishers/banners/${p.publisher_id}-banner.jpg`,
                 is_sdg8_partner: true,
               },
             ]
@@ -765,8 +907,10 @@ export class InMemoryDatabaseMock {
             short_description: g.game_desc.slice(0, 120),
             category: cats[0] ?? 'Uncategorized',
             price: g.game_price,
+            discount_percent: this.getActiveDiscountForGame(g.game_id),
             average_rating: Number(avg.toFixed(1)),
             review_count: revs.length,
+            thumbnail_url: this.getThumbnailForGame(g.game_id),
             is_in_library: userId
               ? this.libraries.some((l) => l.user_id === userId && l.game_id === g.game_id)
               : false,
@@ -878,6 +1022,8 @@ export class InMemoryDatabaseMock {
             publisher_name: p.publisher_name,
             publisher_country: p.publisher_province,
             price: g.game_price,
+            discount_percent: this.getActiveDiscountForGame(g.game_id),
+            thumbnail_url: this.getThumbnailForGame(g.game_id),
             added_at: w.wishlist_added_at,
           };
         });
@@ -909,21 +1055,23 @@ export class InMemoryDatabaseMock {
 
     // ORDERS & CHECKOUT
     if (
-      sql.includes(
-        'SELECT g.game_id, g.game_title AS title, p.publisher_name, p.publisher_province AS publisher_country, g.game_price::float AS price FROM game g',
-      )
+      sql.includes('SELECT g.game_id, g.game_title AS title, p.publisher_name, p.publisher_province AS publisher_country') &&
+      sql.includes('AS discount_percent FROM game g')
     ) {
       const [gameId] = params as [string];
       const g = this.games.find((x) => x.game_id === gameId);
       if (!g) return this.wrap([] as T[]);
       const p = this.publishers.find((x) => x.publisher_id === g.publisher_id)!;
+      const discount_percent = this.getActiveDiscountForGame(g.game_id);
       return this.wrap([
         {
           game_id: g.game_id,
           title: g.game_title,
           publisher_name: p.publisher_name,
           publisher_country: p.publisher_province,
+          thumbnail_url: this.getThumbnailForGame(g.game_id),
           price: g.game_price,
+          discount_percent,
         } as unknown as T,
       ]);
     }
@@ -943,17 +1091,28 @@ export class InMemoryDatabaseMock {
     }
 
     if (sql.startsWith('INSERT INTO order_table (')) {
-      const [order_id, user_id, game_id, total_amount] = params as [string, string, string, number];
-      const purchased_at = '2026-12-22';
+      const [order_id, user_id, game_id] = params as [string, string, string, number];
+      // Simulate Neon trigger `trg_before_order_insert` (active promo discount + 11% tax)
+      const g = this.games.find((x) => x.game_id === game_id);
+      const basePrice = g?.game_price ?? 0;
+      const discount = this.getActiveDiscountForGame(game_id);
+      const discounted =
+        basePrice <= 0
+          ? 0
+          : Math.round((basePrice - (basePrice * discount) / 100) * 100) / 100;
+      const triggerTotal =
+        basePrice <= 0 ? 0 : Math.round((discounted + discounted * 0.11) * 100) / 100;
+
+      const purchased_at = '2026-12-22 14:30';
       this.orders.push({
         order_id,
         user_id,
         game_id,
-        total_amount,
+        total_amount: triggerTotal,
         order_status: 'Pending',
         ordered_at: purchased_at,
       });
-      return this.wrap([{ order_id, amount_paid: total_amount, purchased_at } as unknown as T]);
+      return this.wrap([{ order_id, amount_paid: triggerTotal, purchased_at } as unknown as T]);
     }
 
     if (sql.startsWith('INSERT INTO payment (')) {
@@ -977,10 +1136,55 @@ export class InMemoryDatabaseMock {
       return this.wrap([] as T[]);
     }
 
+    if (
+      sql.includes('FROM order_table o JOIN game g ON g.game_id = o.game_id') &&
+      sql.includes('WHERE o.user_id = $1 AND o.game_id = $2')
+    ) {
+      const [userId, gameId] = params as [string, string];
+      const matched = this.orders
+        .filter((o) => o.user_id === userId && o.game_id === gameId)
+        .sort((a, b) => b.ordered_at.localeCompare(a.ordered_at) || b.order_id.localeCompare(a.order_id))[0];
+      if (!matched) return this.wrap([] as T[]);
+      const g = this.games.find((x) => x.game_id === matched.game_id)!;
+      const p = this.publishers.find((x) => x.publisher_id === g.publisher_id)!;
+      const u = this.users.find((x) => x.user_id === matched.user_id)!;
+      const pay = this.payments.find((x) => x.order_id === matched.order_id);
+      const pm = pay ? this.paymentMethods.find((m) => m.method_id === pay.method_id) : null;
+      const cats = this.getCategoriesForGame(g.game_id);
+      return this.wrap([
+        {
+          order_id: matched.order_id,
+          payment_id: pay?.payment_id ?? null,
+          game_id: matched.game_id,
+          game_title: g.game_title,
+          game_category: cats[0] ?? 'Uncategorized',
+          thumbnail_url: this.getThumbnailForGame(g.game_id),
+          publisher_id: p.publisher_id,
+          publisher_name: p.publisher_name,
+          publisher_country: p.publisher_province,
+          license_price: g.game_price,
+          discount_percent: this.getActiveDiscountForGame(g.game_id),
+          amount_paid: matched.total_amount,
+          payment_method: pm?.method_name ?? 'Credit Card',
+          payment_status:
+            matched.order_status === 'Completed'
+              ? 'PAID'
+              : matched.order_status === 'Cancelled'
+                ? 'FAILED'
+                : 'PENDING',
+          purchased_at: matched.ordered_at,
+          paid_at: pay ? matched.ordered_at : null,
+          buyer_username: u.username,
+          buyer_email: u.user_email,
+        } as unknown as T,
+      ]);
+    }
+
     if (sql.includes('FROM order_table o JOIN game g ON g.game_id = o.game_id')) {
       const [userId] = params as [string];
-      const rows = this.orders
+      const rows = [...this.orders]
         .filter((o) => o.user_id === userId)
+        .sort((a, b) => a.ordered_at.localeCompare(b.ordered_at) || a.order_id.localeCompare(b.order_id))
         .map((o) => {
           const g = this.games.find((x) => x.game_id === o.game_id)!;
           const p = this.publishers.find((x) => x.publisher_id === g.publisher_id)!;
@@ -988,10 +1192,12 @@ export class InMemoryDatabaseMock {
           const pm = pay ? this.paymentMethods.find((m) => m.method_id === pay.method_id) : null;
           return {
             order_id: o.order_id,
+            game_id: o.game_id,
             game_title: g.game_title,
             publisher_name: p.publisher_name,
+            thumbnail_url: this.getThumbnailForGame(g.game_id),
             amount_paid: o.total_amount,
-            payment_method: pm?.method_name ?? 'CREDIT_CARD',
+            payment_method: pm?.method_name ?? 'Credit Card',
             payment_status:
               o.order_status === 'Completed'
                 ? 'PAID'
@@ -1025,6 +1231,7 @@ export class InMemoryDatabaseMock {
             publisher_name: p.publisher_name,
             publisher_country: p.publisher_province,
             category: cats[0] ?? 'Uncategorized',
+            thumbnail_url: this.getThumbnailForGame(g.game_id),
             status: 'Ready',
             purchased_at: l.library_added_at,
           };
@@ -1053,6 +1260,7 @@ export class InMemoryDatabaseMock {
           title: g.game_title,
           publisher_name: p.publisher_name,
           category: cats[0] ?? 'Uncategorized',
+          thumbnail_url: this.getThumbnailForGame(g.game_id),
           purchased_at: lib.library_added_at,
           description: g.game_desc,
           review_id: rev?.review_id ?? null,
@@ -1086,6 +1294,7 @@ export class InMemoryDatabaseMock {
           gender: u.user_gender,
           date_of_birth: u.user_dob,
           computed_age: this.computeAge(u.user_dob),
+          avatar_url: '/assets/images/defaults/default-avatar.png',
           is_verified: u.is_verified,
           member_since: u.user_created_at,
         } as unknown as T,
@@ -1308,9 +1517,14 @@ export class TestServerHelper {
 
   public async request(
     path: string,
-    options: { method?: string; token?: string; body?: unknown } = {},
+    options: {
+      method?: string;
+      token?: string;
+      body?: unknown;
+      headers?: Record<string, string>;
+    } = {},
   ): Promise<HttpResponse> {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { ...(options.headers ?? {}) };
     if (options.body !== undefined) {
       headers['Content-Type'] = 'application/json';
     }
@@ -1327,7 +1541,7 @@ export class TestServerHelper {
     return { status: res.status, json };
   }
 
-  public async login(identifier: string, password: string): Promise<string> {
+  public async loginUnverified(identifier: string, password: string): Promise<string> {
     const res = await this.request('/api/auth/login', {
       method: 'POST',
       body: { identifier, password },
@@ -1336,6 +1550,36 @@ export class TestServerHelper {
       throw new Error(`Test login failed for ${identifier}: ${JSON.stringify(res.json)}`);
     }
     return (res.json.data as { accessToken: string }).accessToken;
+  }
+
+  public async login(identifier: string, password: string): Promise<string> {
+    const res = await this.request('/api/auth/login', {
+      method: 'POST',
+      body: { identifier, password },
+    });
+    if (res.status !== 200) {
+      throw new Error(`Test login failed for ${identifier}: ${JSON.stringify(res.json)}`);
+    }
+    const data = res.json.data as {
+      accessToken: string;
+      user: { email: string };
+    };
+    const latestOtp = [...this.db.verifications]
+      .filter((v) => v.email.toLowerCase() === data.user.email.toLowerCase() && !v.is_used)
+      .sort((a, b) => b.verification_id - a.verification_id)[0];
+
+    if (latestOtp) {
+      const verifyRes = await this.request('/api/auth/verify-email', {
+        method: 'POST',
+        token: data.accessToken,
+        body: { email: data.user.email, code: latestOtp.code },
+      });
+      if (verifyRes.status !== 200) {
+        throw new Error(`Test 2FA verify failed for ${identifier}: ${JSON.stringify(verifyRes.json)}`);
+      }
+    }
+
+    return data.accessToken;
   }
 
   public async loginAsUser(): Promise<string> {

@@ -5,6 +5,7 @@ import type { SignOptions } from 'jsonwebtoken';
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 import { EnvConfig } from '../config/env.js';
+import { AuthMiddleware } from '../middlewares/auth.middleware.js';
 import { RateLimiterMiddleware } from '../middlewares/rate-limiter.middleware.js';
 import { AuthRepository } from '../repositories/auth.repository.js';
 import type {
@@ -72,12 +73,20 @@ export class AuthService {
     return String(crypto.randomInt(100000, 1000000));
   }
 
-  private signAccessToken(payload: AuthTokenPayload): string {
+  private signAccessToken(payload: Omit<AuthTokenPayload, 'sessionId'>): string {
     const env = this.envConfig.values;
+    const sessionId = crypto.randomUUID();
     const options: SignOptions = {
       expiresIn: env.JWT_EXPIRES_IN as NonNullable<SignOptions['expiresIn']>,
     };
-    return jwt.sign(payload, env.JWT_SECRET, options);
+    const token = jwt.sign({ ...payload, sessionId }, env.JWT_SECRET, options);
+    const decoded = jwt.decode(token);
+    const expMs =
+      typeof decoded === 'object' && decoded !== null && typeof decoded.exp === 'number'
+        ? decoded.exp * 1000
+        : Date.now() + 7 * 24 * 60 * 60 * 1000;
+    AuthMiddleware.registerSession(sessionId, expMs);
+    return token;
   }
 
   private async dispatchVerificationEmail(email: string, otpCode: string): Promise<void> {
@@ -165,10 +174,19 @@ export class AuthService {
 
     RateLimiterMiddleware.recordEmailVerificationSent(createdUser.email);
 
-    return {
+    const accessToken = this.signAccessToken({
       userId: createdUser.user_id,
       username: createdUser.username,
       email: createdUser.email,
+      role: createdUser.role,
+    });
+
+    return {
+      accessToken,
+      userId: createdUser.user_id,
+      username: createdUser.username,
+      email: createdUser.email,
+      role: createdUser.role,
       isVerified: createdUser.is_verified,
       cooldownSeconds: AuthService.OTP_TTL_SECONDS,
       expiresInSeconds: AuthService.OTP_TTL_SECONDS,
@@ -186,6 +204,27 @@ export class AuthService {
       throw new UnauthorizedError('Invalid username/email or password.');
     }
 
+    // Forced per-session 2FA: reset verification on every new login and dispatch a fresh 6-digit OTP
+    await this.authRepository.resetVerificationStatus(user.user_id);
+    const otpCode = this.generateOtpCode();
+    await this.authRepository.createVerificationCode(
+      user.user_id,
+      user.email,
+      otpCode,
+      AuthService.OTP_TTL_SECONDS,
+    );
+
+    try {
+      await this.dispatchVerificationEmail(user.email, otpCode);
+    } catch (error) {
+      this.logger.warn('Failed to dispatch login 2FA OTP email via SMTP', {
+        email: user.email,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
+    RateLimiterMiddleware.recordEmailVerificationSent(user.email);
+
     const accessToken = this.signAccessToken({
       userId: user.user_id,
       username: user.username,
@@ -195,19 +234,29 @@ export class AuthService {
 
     return {
       accessToken,
+      requiresVerification: true,
+      cooldownSeconds: AuthService.OTP_TTL_SECONDS,
+      expiresInSeconds: AuthService.OTP_TTL_SECONDS,
       user: {
         userId: user.user_id,
         username: user.username,
         email: user.email,
-        isVerified: user.is_verified,
+        isVerified: false,
         role: user.role,
       },
     };
   }
 
+  public async logout(userId: string, sessionId?: string): Promise<void> {
+    // Delete the active session token and reset per-session 2FA status
+    AuthMiddleware.deleteSession(sessionId);
+    await this.authRepository.resetVerificationStatus(userId);
+  }
+
   public async verifyEmail(
     userId: string,
     payload: VerifyEmailPayload,
+    sessionId?: string,
   ): Promise<VerifyEmailResponseData> {
     const user = await this.authRepository.findById(userId);
     if (!user || user.email.toLowerCase() !== payload.email.trim().toLowerCase()) {
@@ -224,6 +273,7 @@ export class AuthService {
       throw new BadRequestError('Verification code is invalid or has expired.');
     }
 
+    AuthMiddleware.markSessionVerified(sessionId);
     return { isVerified: true };
   }
 

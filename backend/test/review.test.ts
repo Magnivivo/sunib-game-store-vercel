@@ -70,8 +70,29 @@ describe('Module 3b–3e: Community Reviews (/api/games/:gameId/reviews)', () =>
       });
     });
 
-    it('returns 201 Created and prevents duplicate review with 409 Conflict', async () => {
+    it('returns 403 Forbidden when user does not own the game', async () => {
       const token = await helper.loginAsUser();
+      const res = await helper.request('/api/games/gm_03/reviews', {
+        method: 'POST',
+        token,
+        body: { rating: 5, comment: 'Trying to review unowned game' },
+      });
+      expect(res.status).toBe(403);
+      expect(res.json).toEqual({
+        success: false,
+        message: 'You must own this game in your library before posting a review.',
+      });
+    });
+
+    it('returns 201 Created for an owned game and prevents duplicate review with 409 Conflict', async () => {
+      const token = await helper.loginAsUser();
+      helper.db.libraries.push({
+        library_id: 'LIB_test_gm03',
+        user_id: 'usr_01',
+        game_id: 'gm_03',
+        library_added_at: '2026-12-22',
+      });
+
       const created = await helper.request('/api/games/gm_03/reviews', {
         method: 'POST',
         token,

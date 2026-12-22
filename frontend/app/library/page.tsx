@@ -8,10 +8,12 @@ import {
   MessageSquare,
   Search,
 } from "lucide-react";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { AuthGuard } from "@/components/AuthGuard";
 import { Footer } from "@/components/Footer";
 import { GameBannerArt } from "@/components/GameBannerArt";
 import { Navbar } from "@/components/Navbar";
+import { LibrarySkeleton } from "@/components/PageSkeleton";
 import { StarRating } from "@/components/StarRating";
 import { getInitials } from "@/lib/format";
 import { useStore } from "@/lib/store";
@@ -19,7 +21,7 @@ import { useStore } from "@/lib/store";
 function LibraryContent() {
   const searchParams = useSearchParams();
   const initialGameId = searchParams.get("game") ?? "";
-  const { user, library, getGame, getPublisher, getGameReviews } = useStore();
+  const { user, library, getGame, getPublisher, getGameReviews, loadGameDetail } = useStore();
   const [filterText, setFilterText] = useState("");
   const [selectedId, setSelectedId] = useState<string>(initialGameId);
   const [launchMessage, setLaunchMessage] = useState("");
@@ -41,14 +43,22 @@ function LibraryContent() {
   }, [library, filterText, getGame, getPublisher]);
 
   const activeEntry =
-    ownedEntries.find((x) => x.game.id === selectedId) ?? ownedEntries[0];
+    ownedEntries.find((x) => x.game.gameId === selectedId) ?? ownedEntries[0];
+
+  const activeGameId = activeEntry?.game.gameId ?? "";
+
+  useEffect(() => {
+    if (activeGameId) {
+      void loadGameDetail(activeGameId);
+    }
+  }, [activeGameId, loadGameDetail]);
 
   const activePublisher = activeEntry
     ? getPublisher(activeEntry.game.publisherId)
     : undefined;
 
   const myReview = activeEntry
-    ? getGameReviews(activeEntry.game.id).find(
+    ? getGameReviews(activeEntry.game.gameId).find(
         (r) => r.username === user.username
       )
     : undefined;
@@ -97,13 +107,13 @@ function LibraryContent() {
             <div className="mt-4 flex flex-col gap-2.5">
               {ownedEntries.map(({ entry, game }) => {
                 const pub = getPublisher(game.publisherId);
-                const isSelected = activeEntry?.game.id === game.id;
+                const isSelected = activeEntry?.game.gameId === game.gameId;
                 return (
                   <button
-                    key={game.id}
+                    key={game.gameId}
                     type="button"
                     onClick={() => {
-                      setSelectedId(game.id);
+                      setSelectedId(game.gameId);
                       setLaunchMessage("");
                     }}
                     className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors ${
@@ -150,6 +160,8 @@ function LibraryContent() {
                   <GameBannerArt
                     theme={activeEntry.game.artworkTheme}
                     variant="detail"
+                    imageUrl={activeEntry.game.thumbnailUrl}
+                    alt={activeEntry.game.title}
                   />
 
                   <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
@@ -189,7 +201,7 @@ function LibraryContent() {
                   </button>
 
                   <Link
-                    href={`/games/${activeEntry.game.id}`}
+                    href={`/games/${activeEntry.game.gameId}`}
                     className="inline-flex items-center gap-2 rounded-xl border border-[#44444a] bg-[#202022] px-5 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b]"
                   >
                     <MessageSquare className="h-4 w-4 text-[#f59e0b]" />
@@ -276,12 +288,14 @@ function LibraryContent() {
 
 export default function LibraryPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#1e1e20]">
-      <Navbar />
-      <Suspense fallback={<div className="flex-1" />}>
-        <LibraryContent />
-      </Suspense>
-      <Footer />
-    </div>
+    <AuthGuard fallback={<LibrarySkeleton />}>
+      <div className="flex min-h-screen flex-col bg-[#1e1e20]">
+        <Navbar />
+        <Suspense fallback={<LibrarySkeleton />}>
+          <LibraryContent />
+        </Suspense>
+        <Footer />
+      </div>
+    </AuthGuard>
   );
 }

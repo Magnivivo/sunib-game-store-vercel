@@ -38,8 +38,14 @@ export class AuthRoutes {
     );
 
     this.router.post(
+      '/logout',
+      this.authMiddleware.authenticate({ requireVerified: false }),
+      AsyncHandler.wrap(this.authController.logout),
+    );
+
+    this.router.post(
       '/verify-email',
-      this.authMiddleware.authenticate(),
+      this.authMiddleware.authenticate({ requireVerified: false }),
       ValidatorMiddleware.validateBody(ValidationSchemas.verifyEmailSchema, {
         customMessage: 'Verification code is invalid or has expired.',
         includeErrorList: false,
@@ -49,7 +55,7 @@ export class AuthRoutes {
 
     this.router.post(
       '/resend-verification',
-      this.authMiddleware.authenticate(),
+      this.authMiddleware.authenticate({ requireVerified: false }),
       ValidatorMiddleware.validateBody(ValidationSchemas.emailVerificationRequestSchema),
       this.rateLimiter.emailVerificationLimiter(
         'Please wait before requesting a new code. Only 1 request allowed every 3 minutes (180 seconds).',
@@ -59,7 +65,7 @@ export class AuthRoutes {
 
     this.router.post(
       '/send-verification-email',
-      this.authMiddleware.authenticate(),
+      this.authMiddleware.authenticate({ requireVerified: false }),
       ValidatorMiddleware.validateBody(ValidationSchemas.emailVerificationRequestSchema),
       this.rateLimiter.emailVerificationLimiter(
         'Rate limit exceeded. Only 1 verification email is allowed every 3 minutes (180 seconds).',

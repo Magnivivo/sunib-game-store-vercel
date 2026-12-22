@@ -32,6 +32,7 @@ export class LibraryService {
       publisherName: row.publisher_name,
       publisherCountry: row.publisher_country,
       category: row.category,
+      thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       status: row.status,
       purchasedAt: row.purchased_at,
     }));
@@ -65,6 +66,7 @@ export class LibraryService {
       title: row.title,
       publisherName: row.publisher_name,
       category: row.category,
+      thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       purchasedAt: row.purchased_at,
       description: row.description,
       userReview: hasReview

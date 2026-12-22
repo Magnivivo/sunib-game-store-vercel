@@ -28,6 +28,26 @@ export class WishlistRepository {
         p.publisher_name,
         p.publisher_province AS publisher_country,
         g.game_price::float AS price,
+        COALESCE(
+          (
+            SELECT MAX(pb.discount_percent)::int
+            FROM promo_banner pb
+            WHERE pb.game_id = g.game_id
+              AND pb.is_active = TRUE
+              AND CURRENT_DATE BETWEEN pb.start_date AND pb.end_date
+          ),
+          0
+        ) AS discount_percent,
+        COALESCE(
+          (
+            SELECT gi.image_path
+            FROM game_image gi
+            WHERE gi.game_id = g.game_id
+            ORDER BY gi.is_thumbnail DESC, gi.display_order ASC
+            LIMIT 1
+          ),
+          '/assets/images/defaults/default-game-cover.jpg'
+        ) AS thumbnail_url,
         TO_CHAR(w.wishlist_added_at, 'YYYY-MM-DD') AS added_at
       FROM wishlist w
       JOIN game g ON g.game_id = w.game_id

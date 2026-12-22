@@ -18,6 +18,8 @@ export class PublisherRepository {
         p.publisher_id,
         p.publisher_name AS name,
         p.publisher_province AS country,
+        COALESCE(p.publisher_logo_path, '/assets/images/defaults/default-publisher-logo.png') AS logo_url,
+        COALESCE(p.publisher_banner_path, '/assets/images/defaults/default-publisher-banner.jpg') AS banner_url,
         COUNT(g.game_id)::int AS published_titles_count
       FROM publisher p
       LEFT JOIN game g ON g.publisher_id = p.publisher_id
@@ -36,6 +38,8 @@ export class PublisherRepository {
         publisher_province AS country,
         COALESCE(publisher_website, '') AS website,
         publisher_email AS contact_email,
+        COALESCE(publisher_logo_path, '/assets/images/defaults/default-publisher-logo.png') AS logo_url,
+        COALESCE(publisher_banner_path, '/assets/images/defaults/default-publisher-banner.jpg') AS banner_url,
         TRUE AS is_sdg8_partner
       FROM publisher
       WHERE publisher_id = $1
@@ -66,8 +70,28 @@ export class PublisherRepository {
           'Uncategorized'
         ) AS category,
         g.game_price::float AS price,
+        COALESCE(
+          (
+            SELECT MAX(pb.discount_percent)::int
+            FROM promo_banner pb
+            WHERE pb.game_id = g.game_id
+              AND pb.is_active = TRUE
+              AND CURRENT_DATE BETWEEN pb.start_date AND pb.end_date
+          ),
+          0
+        ) AS discount_percent,
         COALESCE(ROUND(AVG(r.review_star)::numeric, 1), 0)::float AS average_rating,
         COUNT(DISTINCT r.review_id)::int AS review_count,
+        COALESCE(
+          (
+            SELECT gi.image_path
+            FROM game_image gi
+            WHERE gi.game_id = g.game_id
+            ORDER BY gi.is_thumbnail DESC, gi.display_order ASC
+            LIMIT 1
+          ),
+          '/assets/images/defaults/default-game-cover.jpg'
+        ) AS thumbnail_url,
         CASE
           WHEN $2::varchar IS NULL THEN FALSE
           ELSE EXISTS (

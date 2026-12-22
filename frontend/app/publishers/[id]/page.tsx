@@ -3,17 +3,30 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Copy, Globe, Mail } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Footer } from "@/components/Footer";
 import { GameCard } from "@/components/GameCard";
 import { Navbar } from "@/components/Navbar";
+import { PublisherSkeleton } from "@/components/PageSkeleton";
 import { useStore } from "@/lib/store";
 
 function PublisherProfileContent() {
   const params = useParams<{ id: string }>();
   const publisherId = params?.id ?? "";
-  const { getPublisher, games } = useStore();
+  const { isHydrated, getPublisher, games, loadPublisherDetail } = useStore();
   const [copied, setCopied] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [bannerFailed, setBannerFailed] = useState(false);
+
+  useEffect(() => {
+    if (isHydrated && publisherId) {
+      void loadPublisherDetail(publisherId);
+    }
+  }, [isHydrated, publisherId, loadPublisherDetail]);
+
+  if (!isHydrated) {
+    return <PublisherSkeleton />;
+  }
 
   const publisher = getPublisher(publisherId);
   const publishedGames = games.filter((g) => g.publisherId === publisherId);
@@ -37,8 +50,9 @@ function PublisherProfileContent() {
   }
 
   const handleCopyEmail = async () => {
+    if (!publisher.contactEmail) return;
     try {
-      await navigator.clipboard.writeText(publisher.email);
+      await navigator.clipboard.writeText(publisher.contactEmail);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -52,7 +66,10 @@ function PublisherProfileContent() {
 
       <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {/* Breadcrumb */}
-        <nav className="flex flex-wrap items-center gap-2 text-sm text-[#a1a1aa]" aria-label="Breadcrumb">
+        <nav
+          className="flex flex-wrap items-center gap-2 text-sm text-[#a1a1aa]"
+          aria-label="Breadcrumb"
+        >
           <Link href="/" className="hover:text-white">
             Store
           </Link>
@@ -61,17 +78,42 @@ function PublisherProfileContent() {
         </nav>
 
         {/* Publisher Header Card */}
-        <section className="mt-6 flex flex-col items-start justify-between gap-5 rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:gap-6 sm:p-7 md:flex-row md:items-center">
-          <div className="flex min-w-0 items-center gap-4 sm:gap-5">
-            <span
-              className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white sm:h-20 sm:w-20 sm:text-2xl ${
-                publisher.accentColor === "emerald"
-                  ? "bg-[#155346] text-[#6ee7b7]"
-                  : "bg-[#2e3262] text-[#e0e7ff]"
-              }`}
-            >
-              {publisher.initials}
-            </span>
+        <section className="relative mt-6 flex flex-col items-start justify-between gap-5 overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:gap-6 sm:p-7 md:flex-row md:items-center">
+          {publisher.bannerUrl && !bannerFailed && (
+            <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={publisher.bannerUrl}
+                alt=""
+                onError={() => setBannerFailed(true)}
+                className="h-full w-full object-cover opacity-25"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#262628]/95 via-[#262628]/80 to-[#262628]/90" />
+            </div>
+          )}
+
+          <div className="relative z-10 flex min-w-0 items-center gap-4 sm:gap-5">
+            {publisher.logoUrl && !logoFailed ? (
+              <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#3f3f46] bg-[#202022] sm:h-20 sm:w-20">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={publisher.logoUrl}
+                  alt={publisher.name}
+                  onError={() => setLogoFailed(true)}
+                  className="h-full w-full object-cover"
+                />
+              </span>
+            ) : (
+              <span
+                className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white sm:h-20 sm:w-20 sm:text-2xl ${
+                  publisher.accentColor === "emerald"
+                    ? "bg-[#155346] text-[#6ee7b7]"
+                    : "bg-[#2e3262] text-[#e0e7ff]"
+                }`}
+              >
+                {publisher.code}
+              </span>
+            )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                 <h1 className="break-words text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
@@ -89,28 +131,32 @@ function PublisherProfileContent() {
             </div>
           </div>
 
-          <div className="flex w-full flex-wrap items-center gap-3 md:w-auto">
-            <a
-              href={`https://${publisher.website}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex max-w-full items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
-            >
-              <Globe className="h-4 w-4 shrink-0 text-[#8b95f6]" />
-              {publisher.website}
-            </a>
-            <button
-              type="button"
-              onClick={handleCopyEmail}
-              className="inline-flex max-w-full cursor-pointer items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
-            >
-              {copied ? (
-                <Mail className="h-4 w-4 shrink-0 text-[#34d399]" />
-              ) : (
-                <Copy className="h-4 w-4 shrink-0 text-[#a1a1aa]" />
-              )}
-              {copied ? "Copied!" : publisher.email}
-            </button>
+          <div className="relative z-10 flex w-full flex-wrap items-center gap-3 md:w-auto">
+            {publisher.website && (
+              <a
+                href={publisher.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex max-w-full items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
+              >
+                <Globe className="h-4 w-4 shrink-0 text-[#8b95f6]" />
+                {publisher.website}
+              </a>
+            )}
+            {publisher.contactEmail && (
+              <button
+                type="button"
+                onClick={handleCopyEmail}
+                className="inline-flex max-w-full cursor-pointer items-center gap-2 break-all rounded-xl border border-[#3f3f46] bg-[#202022] px-4 py-2.5 text-sm font-semibold text-[#f5f5f7] transition-colors hover:border-[#60606b] sm:break-normal"
+              >
+                {copied ? (
+                  <Mail className="h-4 w-4 shrink-0 text-[#34d399]" />
+                ) : (
+                  <Copy className="h-4 w-4 shrink-0 text-[#a1a1aa]" />
+                )}
+                {copied ? "Copied!" : publisher.contactEmail}
+              </button>
+            )}
           </div>
         </section>
 
@@ -122,7 +168,7 @@ function PublisherProfileContent() {
 
           <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {publishedGames.map((game) => (
-              <GameCard key={game.id} game={game} subtitleMode="genre" />
+              <GameCard key={game.gameId} game={game} subtitleMode="genre" />
             ))}
           </div>
         </section>
@@ -135,7 +181,7 @@ function PublisherProfileContent() {
 
 export default function PublisherProfilePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#1e1e20]" />}>
+    <Suspense fallback={<PublisherSkeleton />}>
       <PublisherProfileContent />
     </Suspense>
   );

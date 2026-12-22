@@ -37,12 +37,36 @@ export class AuthController {
     });
   };
 
+  public logout = async (req: Request, res: Response): Promise<void> => {
+    if (!req.user) {
+      throw new UnauthorizedError('Authentication required.');
+    }
+
+    await this.authService.logout(req.user.userId, req.user.sessionId);
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.clearCookie('token');
+    res.clearCookie('accessToken');
+    res.clearCookie('session');
+    res.clearCookie('connect.sid');
+
+    res.status(200).json({
+      success: true,
+      message: 'Logged out successfully.',
+      data: { loggedOut: true },
+    });
+  };
+
   public verifyEmail = async (req: Request, res: Response): Promise<void> => {
     if (!req.user) {
       throw new UnauthorizedError('Authentication required.');
     }
     const payload = req.body as VerifyEmailPayload;
-    const data = await this.authService.verifyEmail(req.user.userId, payload);
+    const data = await this.authService.verifyEmail(
+      req.user.userId,
+      payload,
+      req.user.sessionId,
+    );
 
     res.status(200).json({
       success: true,

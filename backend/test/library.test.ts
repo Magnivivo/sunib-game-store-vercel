@@ -42,6 +42,7 @@ describe('Module 7: My Game Library (/api/library)', () => {
               publisherName: 'Valve',
               publisherCountry: 'USA',
               category: 'Action',
+              thumbnailUrl: '/assets/images/games/gm_01/slide-1.jpg',
               status: 'Ready',
               purchasedAt: '2026-11-15',
             },
@@ -67,6 +68,7 @@ describe('Module 7: My Game Library (/api/library)', () => {
           title: 'Dota 2',
           publisherName: 'Valve',
           category: 'Action',
+          thumbnailUrl: '/assets/images/games/gm_01/slide-1.jpg',
           purchasedAt: '2026-11-15',
           description:
             'MOBA Game - Every day, millions of players worldwide enter battle as one of over a hundred Dota heroes in a 5v5 team clash.',

@@ -42,6 +42,12 @@ export class OrderRoutes {
       this.authMiddleware.authenticate(),
       AsyncHandler.wrap(this.orderController.getOrderHistory),
     );
+
+    this.router.get(
+      '/games/:gameId',
+      this.authMiddleware.authenticate(),
+      AsyncHandler.wrap(this.orderController.getOrderByGameId),
+    );
   }
 
   public getRouter(): Router {

@@ -26,6 +26,8 @@ describe('Module 2c & 4: Publishers & Studio Profiles (/api/publishers)', () => 
           code: 'UB',
           name: 'Ubisoft',
           country: 'France',
+          logoUrl: '/assets/images/publishers/logos/pub_02.png',
+          bannerUrl: '/assets/images/publishers/banners/pub_02-banner.jpg',
           publishedTitlesCount: 1,
         },
         {
@@ -33,6 +35,8 @@ describe('Module 2c & 4: Publishers & Studio Profiles (/api/publishers)', () => 
           code: 'VA',
           name: 'Valve',
           country: 'USA',
+          logoUrl: '/assets/images/publishers/logos/pub_01.png',
+          bannerUrl: '/assets/images/publishers/banners/pub_01-banner.jpg',
           publishedTitlesCount: 1,
         },
       ]);
@@ -52,6 +56,8 @@ describe('Module 2c & 4: Publishers & Studio Profiles (/api/publishers)', () => 
         country: 'USA',
         website: 'valve.com',
         contactEmail: 'contact@valve.com',
+        logoUrl: '/assets/images/publishers/logos/pub_01.png',
+        bannerUrl: '/assets/images/publishers/banners/pub_01-banner.jpg',
         isSdg8Partner: true,
         publishedTitlesCount: 1,
         games: [
@@ -62,9 +68,11 @@ describe('Module 2c & 4: Publishers & Studio Profiles (/api/publishers)', () => 
               'MOBA Game - Every day, millions of players worldwide enter battle as one of over a hundred Dota heroes in a 5v5 team cla',
             category: 'Action',
             price: 0,
+            discountPercent: 0,
             isFree: true,
             averageRating: 5,
             reviewCount: 1,
+            thumbnailUrl: '/assets/images/games/gm_01/slide-1.jpg',
             isInLibrary: true,
           },
         ],

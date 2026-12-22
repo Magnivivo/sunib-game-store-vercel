@@ -5,6 +5,8 @@ export interface WishlistItem {
   publisherName: string;
   publisherCountry: string;
   price: number;
+  discountPercent: number;
+  thumbnailUrl: string;
   addedAt: string;
 }
 
@@ -30,5 +32,7 @@ export interface WishlistDbRow {
   publisher_name: string;
   publisher_country: string;
   price: number;
+  discount_percent: number;
+  thumbnail_url: string;
   added_at: string;
 }
