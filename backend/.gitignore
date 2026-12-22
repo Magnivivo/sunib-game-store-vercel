@@ -40,3 +40,4 @@ pids/
 # Editor & OS metadata
 .DS_Store
 Thumbs.db
+wasmer-bundle/
