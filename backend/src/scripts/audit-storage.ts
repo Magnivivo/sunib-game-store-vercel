@@ -1,7 +1,7 @@
 import { ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { DatabaseConfig } from '../config/database.js';
 import { EnvConfig } from '../config/env.js';
-import { getS3Client, getS3Settings } from '../utils/storage.util.js';
+import { StorageUtil } from '../utils/storage.util.js';
 
 interface ImageRow {
   source: string;
@@ -15,7 +15,7 @@ function normalizeDbPath(value: string): string {
 }
 
 async function listAllObjectKeys(): Promise<Set<string>> {
-  const { client, bucket } = getS3Client();
+  const { client, bucket } = StorageUtil.getS3Client();
   const keys = new Set<string>();
   let continuationToken: string | undefined;
 
@@ -93,7 +93,7 @@ async function main(): Promise<void> {
     }
 
     const objectKeys = await listAllObjectKeys();
-    const settings = getS3Settings();
+    const settings = StorageUtil.getS3Settings();
     const bucketPrefix = `${settings.bucket}/`;
     let matches = 0;
     let mismatches = 0;

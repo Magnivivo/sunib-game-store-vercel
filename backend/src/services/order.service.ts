@@ -8,7 +8,7 @@ import type {
   OrderHistoryItem,
 } from '../types/order.type.js';
 import { ConflictError, NotFoundError } from '../utils/error-classes.util.js';
-import { resolveImageUrl } from '../utils/storage.util.js';
+import { StorageUtil } from '../utils/storage.util.js';
 
 export class OrderService {
   private static readonly PLATFORM_FEE = 0;
@@ -45,7 +45,7 @@ export class OrderService {
       title: game.title,
       publisherName: game.publisher_name,
       publisherCountry: game.publisher_country,
-      thumbnailUrl: resolveImageUrl(game.thumbnail_url),
+      thumbnailUrl: StorageUtil.resolveImageUrl(game.thumbnail_url),
       licensePrice: pricing.licensePrice,
       discountPercent: pricing.discountPercent,
       discountAmount: pricing.discountAmount,
@@ -90,7 +90,7 @@ export class OrderService {
       gameId: row.game_id,
       gameTitle: row.game_title,
       publisherName: row.publisher_name,
-      thumbnailUrl: resolveImageUrl(row.thumbnail_url),
+      thumbnailUrl: StorageUtil.resolveImageUrl(row.thumbnail_url),
       amountPaid: Number(row.amount_paid),
       paymentMethod: row.payment_method,
       status: row.payment_status,
@@ -138,7 +138,7 @@ export class OrderService {
       gameId: row.game_id,
       gameTitle: row.game_title,
       gameCategory: row.game_category,
-      thumbnailUrl: resolveImageUrl(row.thumbnail_url),
+      thumbnailUrl: StorageUtil.resolveImageUrl(row.thumbnail_url),
       publisherId: row.publisher_id,
       publisherName: row.publisher_name,
       publisherCountry: row.publisher_country,

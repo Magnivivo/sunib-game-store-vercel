@@ -5,7 +5,7 @@ import type {
   UserProfileResponse,
 } from '../types/user-detail.type.js';
 import { ConflictError, NotFoundError } from '../utils/error-classes.util.js';
-import { resolveImageUrl } from '../utils/storage.util.js';
+import { StorageUtil } from '../utils/storage.util.js';
 
 export class UserDetailService {
   private readonly userDetailRepository: UserDetailRepository;
@@ -71,7 +71,7 @@ export class UserDetailService {
       gender: profile.gender,
       dateOfBirth: profile.date_of_birth,
       computedAge: Number(profile.computed_age),
-      avatarUrl: resolveImageUrl(
+      avatarUrl: StorageUtil.resolveImageUrl(
         profile.avatar_url || '/assets/images/defaults/default-avatar.png',
       ),
       isVerified: Boolean(profile.is_verified),

@@ -19,7 +19,12 @@ export function GameBannerArt({
   className = "",
 }: GameBannerArtProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const showImage = Boolean(imageUrl && imageUrl !== failedUrl);
+  const isDefaultPlaceholder = Boolean(
+    imageUrl?.trim().startsWith("/assets/images/defaults/")
+  );
+  const showImage = Boolean(
+    imageUrl && !isDefaultPlaceholder && imageUrl !== failedUrl
+  );
 
   const gradientClass =
     theme === "teal"

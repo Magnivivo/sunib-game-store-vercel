@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import { DatabaseConfig } from '../config/database.js';
 import { EnvConfig } from '../config/env.js';
-import { getPublicUrl, listOneObjectKey, resolveImageUrl } from '../utils/storage.util.js';
+import { StorageUtil } from '../utils/storage.util.js';
 
 interface CheckResult {
   name: string;
@@ -55,7 +55,7 @@ async function verifyStorage(envConfig: EnvConfig, db: DatabaseConfig): Promise<
   }
 
   try {
-    const firstKey = await listOneObjectKey();
+    const firstKey = await StorageUtil.listOneObjectKey();
     if (!firstKey) {
       results.push({
         name: 'Storage (list one object)',
@@ -71,7 +71,7 @@ async function verifyStorage(envConfig: EnvConfig, db: DatabaseConfig): Promise<
       detail: `Listed key: ${firstKey}`,
     });
 
-    const firstPublicUrl = getPublicUrl(firstKey);
+    const firstPublicUrl = StorageUtil.getPublicUrl(firstKey);
     const firstFetch = await fetchPublicStatus(firstPublicUrl);
     results.push({
       name: 'Storage (public fetch of listed object)',
@@ -97,7 +97,7 @@ async function verifyStorage(envConfig: EnvConfig, db: DatabaseConfig): Promise<
         imageId: row.image_id,
         gameId: row.game_id,
         rawPath: row.image_path,
-        resolvedUrl: resolveImageUrl(row.image_path),
+        resolvedUrl: StorageUtil.resolveImageUrl(row.image_path),
       }))
       .filter((item) => /^https?:\/\//i.test(item.resolvedUrl));
 

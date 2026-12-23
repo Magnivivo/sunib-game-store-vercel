@@ -15,12 +15,12 @@ function PublisherProfileContent() {
   const publisherId = params?.id ?? "";
   const { isHydrated, getPublisher, games, loadPublisherDetail } = useStore();
   const [copied, setCopied] = useState(false);
-  const [logoFailed, setLogoFailed] = useState(false);
-  const [bannerFailed, setBannerFailed] = useState(false);
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
+  const [failedBannerUrl, setFailedBannerUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    setLogoFailed(false);
-    setBannerFailed(false);
+    setFailedLogoUrl(null);
+    setFailedBannerUrl(null);
     if (isHydrated && publisherId) {
       void loadPublisherDetail(publisherId);
     }
@@ -62,6 +62,17 @@ function PublisherProfileContent() {
     }
   };
 
+  const showBanner = Boolean(
+    publisher.bannerUrl &&
+      !publisher.bannerUrl.trim().startsWith("/assets/images/defaults/") &&
+      publisher.bannerUrl !== failedBannerUrl
+  );
+  const showLogo = Boolean(
+    publisher.logoUrl &&
+      !publisher.logoUrl.trim().startsWith("/assets/images/defaults/") &&
+      publisher.logoUrl !== failedLogoUrl
+  );
+
   return (
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
       <Navbar />
@@ -81,13 +92,13 @@ function PublisherProfileContent() {
 
         {/* Publisher Header Card */}
         <section className="relative mt-6 flex flex-col items-start justify-between gap-5 overflow-hidden rounded-2xl border border-[#3a3a3d] bg-[#262628] p-5 sm:gap-6 sm:p-7 md:flex-row md:items-center">
-          {publisher.bannerUrl && !bannerFailed && (
+          {showBanner && (
             <div className="pointer-events-none absolute inset-0" aria-hidden="true">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={publisher.bannerUrl}
                 alt=""
-                onError={() => setBannerFailed(true)}
+                onError={() => setFailedBannerUrl(publisher.bannerUrl ?? null)}
                 className="h-full w-full object-cover opacity-25"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-[#262628]/95 via-[#262628]/80 to-[#262628]/90" />
@@ -95,13 +106,13 @@ function PublisherProfileContent() {
           )}
 
           <div className="relative z-10 flex min-w-0 items-center gap-4 sm:gap-5">
-            {publisher.logoUrl && !logoFailed ? (
+            {showLogo ? (
               <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#3f3f46] bg-[#202022] sm:h-20 sm:w-20">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={publisher.logoUrl}
                   alt={publisher.name}
-                  onError={() => setLogoFailed(true)}
+                  onError={() => setFailedLogoUrl(publisher.logoUrl ?? null)}
                   className="h-full w-full object-cover"
                 />
               </span>

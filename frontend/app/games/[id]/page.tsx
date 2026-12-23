@@ -170,6 +170,15 @@ function GameDetailContent() {
     setReviewNotice("Your review has been deleted.");
   };
 
+  const rawGalleryImages = game.images ?? [];
+  const realGalleryImages = rawGalleryImages.filter(
+    (img) => !img.imagePath.trim().startsWith("/assets/images/defaults/")
+  );
+  const galleryImages =
+    realGalleryImages.length > 0 ? realGalleryImages : [];
+  const heroImageUrl =
+    selectedImageUrl ?? galleryImages[0]?.imagePath ?? game.thumbnailUrl;
+
   return (
     <div className="flex min-h-screen flex-col bg-[#1e1e20]">
       <Navbar />
@@ -198,7 +207,7 @@ function GameDetailContent() {
               <GameBannerArt
                 theme={game.artworkTheme}
                 variant="detail"
-                imageUrl={selectedImageUrl ?? game.thumbnailUrl}
+                imageUrl={heroImageUrl}
                 alt={game.title}
               />
 
@@ -232,11 +241,10 @@ function GameDetailContent() {
             </div>
 
             {/* Neon Game Image Gallery Switcher */}
-            {game.images && game.images.length > 1 && (
+            {galleryImages.length > 1 && (
               <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-                {game.images.map((img) => {
-                  const isActive =
-                    (selectedImageUrl ?? game.thumbnailUrl) === img.imagePath;
+                {galleryImages.map((img) => {
+                  const isActive = heroImageUrl === img.imagePath;
                   return (
                     <button
                       key={img.imageId}
