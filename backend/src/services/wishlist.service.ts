@@ -5,6 +5,10 @@ import type {
   WishlistResponse,
 } from '../types/wishlist.type.js';
 import { ConflictError, NotFoundError } from '../utils/error-classes.util.js';
+<<<<<<< HEAD
+=======
+import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
 
 export class WishlistService {
   private readonly wishlistRepository: WishlistRepository;
@@ -23,7 +27,13 @@ export class WishlistService {
       publisherCountry: row.publisher_country,
       price: Number(row.price),
       discountPercent: Number(row.discount_percent) || 0,
+<<<<<<< HEAD
       thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+=======
+      thumbnailUrl: resolveImageUrl(
+        row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+      ),
+>>>>>>> upstream/main
       addedAt: row.added_at,
     }));
 

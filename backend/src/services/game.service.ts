@@ -6,6 +6,10 @@ import type {
   GameListQuery,
 } from '../types/game.type.js';
 import { NotFoundError } from '../utils/error-classes.util.js';
+<<<<<<< HEAD
+=======
+import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
 
 export class GameService {
   private readonly gameRepository: GameRepository;
@@ -30,7 +34,13 @@ export class GameService {
         isFree: Number(row.price) === 0,
         averageRating: Number(row.average_rating),
         reviewCount: Number(row.review_count),
+<<<<<<< HEAD
         thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+=======
+        thumbnailUrl: resolveImageUrl(
+          row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+        ),
+>>>>>>> upstream/main
         publisher: {
           publisherId: row.publisher_id,
           name: row.publisher_name,
@@ -61,8 +71,17 @@ export class GameService {
       description: featured.description,
       price: Number(featured.price),
       discountPercent: Number(featured.discount_percent) || 0,
+<<<<<<< HEAD
       thumbnailUrl: featured.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       promoImageUrl: featured.promo_image_url || '/assets/images/defaults/default-promo-banner.jpg',
+=======
+      thumbnailUrl: resolveImageUrl(
+        featured.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+      ),
+      promoImageUrl: resolveImageUrl(
+        featured.promo_image_url || '/assets/images/defaults/default-promo-banner.jpg',
+      ),
+>>>>>>> upstream/main
       publisher: {
         publisherId: featured.publisher_id,
         name: featured.publisher_name,
@@ -101,7 +120,11 @@ export class GameService {
 
     const images = imageRows.map((img) => ({
       imageId: img.image_id,
+<<<<<<< HEAD
       imagePath: img.image_path,
+=======
+      imagePath: resolveImageUrl(img.image_path),
+>>>>>>> upstream/main
       displayOrder: Number(img.display_order),
       isThumbnail: Boolean(img.is_thumbnail),
     }));

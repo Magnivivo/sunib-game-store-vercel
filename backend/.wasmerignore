@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+node_modules/
+test/
+docs/
+coverage/
+jest.config.cjs
+jest.transformer.cjs
+*.log

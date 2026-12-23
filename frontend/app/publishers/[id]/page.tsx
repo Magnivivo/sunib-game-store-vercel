@@ -19,6 +19,11 @@ function PublisherProfileContent() {
   const [bannerFailed, setBannerFailed] = useState(false);
 
   useEffect(() => {
+<<<<<<< HEAD
+=======
+    setLogoFailed(false);
+    setBannerFailed(false);
+>>>>>>> upstream/main
     if (isHydrated && publisherId) {
       void loadPublisherDetail(publisherId);
     }

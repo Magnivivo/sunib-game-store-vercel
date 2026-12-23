@@ -9,11 +9,21 @@
     "start": "node dist/index.js",
     "dev:nodemon": "nodemon",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
+<<<<<<< HEAD
     "test:watch": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch"
+=======
+    "test:watch": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --watch",
+    "verify:services": "tsx src/scripts/verify-services.ts"
+>>>>>>> upstream/main
   },
   "keywords": [],
   "type": "module",
   "dependencies": {
+<<<<<<< HEAD
+=======
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/s3-request-presigner": "^3.1195.0",
+>>>>>>> upstream/main
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

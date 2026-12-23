@@ -5,6 +5,10 @@ import type {
   UserProfileResponse,
 } from '../types/user-detail.type.js';
 import { ConflictError, NotFoundError } from '../utils/error-classes.util.js';
+<<<<<<< HEAD
+=======
+import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
 
 export class UserDetailService {
   private readonly userDetailRepository: UserDetailRepository;
@@ -70,7 +74,13 @@ export class UserDetailService {
       gender: profile.gender,
       dateOfBirth: profile.date_of_birth,
       computedAge: Number(profile.computed_age),
+<<<<<<< HEAD
       avatarUrl: profile.avatar_url || '/assets/images/defaults/default-avatar.png',
+=======
+      avatarUrl: resolveImageUrl(
+        profile.avatar_url || '/assets/images/defaults/default-avatar.png',
+      ),
+>>>>>>> upstream/main
       isVerified: Boolean(profile.is_verified),
       memberSince: profile.member_since,
     };

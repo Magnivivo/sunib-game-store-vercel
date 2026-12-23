@@ -39,4 +39,9 @@ pids/
 
 # Editor & OS metadata
 .DS_Store
+<<<<<<< HEAD
 Thumbs.db
+=======
+Thumbs.db
+wasmer-bundle/
+>>>>>>> upstream/main

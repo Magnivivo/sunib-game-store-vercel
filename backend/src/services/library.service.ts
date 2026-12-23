@@ -4,6 +4,10 @@ import type {
   LibraryListResponse,
 } from '../types/library.type.js';
 import { NotFoundError } from '../utils/error-classes.util.js';
+<<<<<<< HEAD
+=======
+import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
 
 export class LibraryService {
   private readonly libraryRepository: LibraryRepository;
@@ -32,7 +36,13 @@ export class LibraryService {
       publisherName: row.publisher_name,
       publisherCountry: row.publisher_country,
       category: row.category,
+<<<<<<< HEAD
       thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+=======
+      thumbnailUrl: resolveImageUrl(
+        row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+      ),
+>>>>>>> upstream/main
       status: row.status,
       purchasedAt: row.purchased_at,
     }));
@@ -66,7 +76,13 @@ export class LibraryService {
       title: row.title,
       publisherName: row.publisher_name,
       category: row.category,
+<<<<<<< HEAD
       thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+=======
+      thumbnailUrl: resolveImageUrl(
+        row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+      ),
+>>>>>>> upstream/main
       purchasedAt: row.purchased_at,
       description: row.description,
       userReview: hasReview

@@ -1,4 +1,5 @@
 [package]
+<<<<<<< HEAD
 name = "your-wasmer-username/sunib-game-store-api"
 version = "1.0.0"
 description = "Sunib Game Store Express 5 REST API running on Wasmer Edge"
@@ -17,6 +18,27 @@ runner = "wasi"
 
 [command.annotations.wasi]
 main-args = ["/app/dist/index.js"]
+=======
+name = "magnivivo/sunibgamestore"
+version = "1.0.0"
+description = "Sunib Game Store Express 5 REST API running on Wasmer Edge"
+license = "MIT"
+entrypoint = "start"
+
+[dependencies]
+"wasmer/edgejs" = "^0.2.5"
+
+[fs]
+"/app" = "./wasmer-bundle"
+
+[[command]]
+name = "start"
+module = "wasmer/edgejs:edge"
+runner = "https://webc.org/runner/wasi"
+
+[command.annotations.wasi]
+main-args = ["/app/server.mjs"]
+>>>>>>> upstream/main
 env = [
   "NODE_ENV=production",
   "PORT=8080",

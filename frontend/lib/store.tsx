@@ -307,7 +307,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         nextGames = parseBackendGameList(
           gamesRes.data,
           featuredRes?.data ?? null,
+<<<<<<< HEAD
           SEED_GAMES
+=======
+          []
+>>>>>>> upstream/main
         ).map((game) => {
           const imgEntry = gameImageMap.get(game.gameId);
           const promoEntry = promoImageByGameId.get(game.gameId);
@@ -316,13 +320,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             thumbnailUrl: imgEntry?.thumbnailUrl ?? game.thumbnailUrl,
             images: imgEntry?.images ?? game.images,
             promoImageUrl: promoEntry?.promoImageUrl ?? game.promoImageUrl,
+<<<<<<< HEAD
             discountPercent: promoEntry?.discountPercent ?? game.discountPercent,
+=======
+            discountPercent: promoEntry?.discountPercent || game.discountPercent,
+>>>>>>> upstream/main
           };
         });
 
         nextPublishers = parseBackendPublisherList(
           publishersRes.data,
+<<<<<<< HEAD
           SEED_PUBLISHERS
+=======
+          []
+>>>>>>> upstream/main
         );
         backendConnected = true;
       } catch {
@@ -336,7 +348,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       let nextLibrary: LibraryItem[] = [];
       let nextWishlist: WishlistItem[] = [];
       let nextOrders: OrderItem[] = [];
+<<<<<<< HEAD
       let nextReviews = SEED_REVIEWS;
+=======
+      let nextReviews = backendConnected ? [] : SEED_REVIEWS;
+>>>>>>> upstream/main
 
       if (token && backendConnected) {
         try {
@@ -945,10 +961,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             comment: res.data.comment,
             createdAt: res.data.createdAt,
           };
+<<<<<<< HEAD
           setState((prev) => ({
             ...prev,
             reviews: [created, ...prev.reviews],
           }));
+=======
+          setState((prev) => {
+            const nextReviews = [created, ...prev.reviews];
+            const gameReviews = nextReviews.filter((r) => r.gameId === gameId);
+            const avg =
+              gameReviews.length > 0
+                ? Math.round(
+                    (gameReviews.reduce((sum, r) => sum + r.rating, 0) /
+                      gameReviews.length) *
+                      10
+                  ) / 10
+                : 0;
+            return {
+              ...prev,
+              reviews: nextReviews,
+              games: prev.games.map((g) =>
+                g.gameId === gameId
+                  ? { ...g, averageRating: avg, reviewCount: gameReviews.length }
+                  : g
+              ),
+            };
+          });
+>>>>>>> upstream/main
           return { ok: true, data: created };
         } catch (err) {
           if (err instanceof ApiError) {
@@ -1018,12 +1058,38 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             rating: Number(res.data.rating),
             comment: res.data.comment,
           };
+<<<<<<< HEAD
           setState((prev) => ({
             ...prev,
             reviews: prev.reviews.map((r) =>
               r.reviewId === reviewId ? updated : r
             ),
           }));
+=======
+          setState((prev) => {
+            const nextReviews = prev.reviews.map((r) =>
+              r.reviewId === reviewId ? updated : r
+            );
+            const gameReviews = nextReviews.filter((r) => r.gameId === gameId);
+            const avg =
+              gameReviews.length > 0
+                ? Math.round(
+                    (gameReviews.reduce((sum, r) => sum + r.rating, 0) /
+                      gameReviews.length) *
+                      10
+                  ) / 10
+                : 0;
+            return {
+              ...prev,
+              reviews: nextReviews,
+              games: prev.games.map((g) =>
+                g.gameId === gameId
+                  ? { ...g, averageRating: avg, reviewCount: gameReviews.length }
+                  : g
+              ),
+            };
+          });
+>>>>>>> upstream/main
           return { ok: true, data: updated };
         } catch (err) {
           if (err instanceof ApiError) {
@@ -1069,10 +1135,34 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+<<<<<<< HEAD
       setState((prev) => ({
         ...prev,
         reviews: prev.reviews.filter((r) => r.reviewId !== reviewId),
       }));
+=======
+      setState((prev) => {
+        const nextReviews = prev.reviews.filter((r) => r.reviewId !== reviewId);
+        const gameReviews = nextReviews.filter((r) => r.gameId === gameId);
+        const avg =
+          gameReviews.length > 0
+            ? Math.round(
+                (gameReviews.reduce((sum, r) => sum + r.rating, 0) /
+                  gameReviews.length) *
+                  10
+              ) / 10
+            : 0;
+        return {
+          ...prev,
+          reviews: nextReviews,
+          games: prev.games.map((g) =>
+            g.gameId === gameId
+              ? { ...g, averageRating: avg, reviewCount: gameReviews.length }
+              : g
+          ),
+        };
+      });
+>>>>>>> upstream/main
       return { ok: true };
     };
 

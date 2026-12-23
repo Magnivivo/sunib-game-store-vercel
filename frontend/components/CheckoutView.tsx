@@ -2,7 +2,11 @@
 
 import Link from "next/link";
 import { AlertCircle, ArrowLeft, CheckCircle2, Lock } from "lucide-react";
+<<<<<<< HEAD
 import { useEffect, useMemo, useState } from "react";
+=======
+import { useEffect, useMemo, useRef, useState } from "react";
+>>>>>>> upstream/main
 import { AuthGuard } from "@/components/AuthGuard";
 import { CheckoutSkeleton } from "@/components/PageSkeleton";
 import { SunibLogo } from "@/components/SunibLogo";
@@ -146,12 +150,23 @@ function CheckoutInner({ gameIds, backHref, backLabel }: CheckoutViewProps) {
     []
   );
 
+<<<<<<< HEAD
   useEffect(() => {
     const fullName = `${user.firstName} ${user.lastName}`.trim();
     if (fullName && !cardholderName) {
       setCardholderName(fullName);
     }
   }, [user.firstName, user.lastName, cardholderName]);
+=======
+  const hasPrefilledCardholder = useRef(Boolean(cardholderName));
+  useEffect(() => {
+    const fullName = `${user.firstName} ${user.lastName}`.trim();
+    if (fullName && !hasPrefilledCardholder.current) {
+      setCardholderName(fullName);
+      hasPrefilledCardholder.current = true;
+    }
+  }, [user.firstName, user.lastName]);
+>>>>>>> upstream/main
 
   // Fetch server-computed checkout summaries (promo discount + 11% PPN tax) from BE JSON
   useEffect(() => {
