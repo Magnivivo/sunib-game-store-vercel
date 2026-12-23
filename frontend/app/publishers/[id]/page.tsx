@@ -19,16 +19,8 @@ function PublisherProfileContent() {
   const [failedBannerUrl, setFailedBannerUrl] = useState<string | null>(null);
 
   useEffect(() => {
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-    setLogoFailed(false);
-    setBannerFailed(false);
->>>>>>> upstream/main
-=======
     setFailedLogoUrl(null);
     setFailedBannerUrl(null);
->>>>>>> upstream/main
     if (isHydrated && publisherId) {
       void loadPublisherDetail(publisherId);
     }
