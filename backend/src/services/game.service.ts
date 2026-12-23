@@ -7,8 +7,12 @@ import type {
 } from '../types/game.type.js';
 import { NotFoundError } from '../utils/error-classes.util.js';
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
+=======
+import { StorageUtil } from '../utils/storage.util.js';
 >>>>>>> upstream/main
 
 export class GameService {
@@ -35,9 +39,13 @@ export class GameService {
         averageRating: Number(row.average_rating),
         reviewCount: Number(row.review_count),
 <<<<<<< HEAD
+<<<<<<< HEAD
         thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
 =======
         thumbnailUrl: resolveImageUrl(
+=======
+        thumbnailUrl: StorageUtil.resolveImageUrl(
+>>>>>>> upstream/main
           row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
         ),
 >>>>>>> upstream/main
@@ -72,13 +80,17 @@ export class GameService {
       price: Number(featured.price),
       discountPercent: Number(featured.discount_percent) || 0,
 <<<<<<< HEAD
+<<<<<<< HEAD
       thumbnailUrl: featured.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       promoImageUrl: featured.promo_image_url || '/assets/images/defaults/default-promo-banner.jpg',
 =======
       thumbnailUrl: resolveImageUrl(
+=======
+      thumbnailUrl: StorageUtil.resolveImageUrl(
+>>>>>>> upstream/main
         featured.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       ),
-      promoImageUrl: resolveImageUrl(
+      promoImageUrl: StorageUtil.resolveImageUrl(
         featured.promo_image_url || '/assets/images/defaults/default-promo-banner.jpg',
       ),
 >>>>>>> upstream/main
@@ -118,16 +130,24 @@ export class GameService {
       row.gpu !== null &&
       row.storage !== null;
 
-    const images = imageRows.map((img) => ({
+    const rawImages = imageRows.map((img) => ({
       imageId: img.image_id,
+<<<<<<< HEAD
 <<<<<<< HEAD
       imagePath: img.image_path,
 =======
       imagePath: resolveImageUrl(img.image_path),
 >>>>>>> upstream/main
+=======
+      imagePath: StorageUtil.resolveImageUrl(img.image_path),
+>>>>>>> upstream/main
       displayOrder: Number(img.display_order),
       isThumbnail: Boolean(img.is_thumbnail),
     }));
+    const nonDefaultImages = rawImages.filter(
+      (img) => !StorageUtil.isDefaultAssetPath(img.imagePath),
+    );
+    const images = nonDefaultImages.length > 0 ? nonDefaultImages : rawImages;
 
     return {
       gameId: row.game_id,
@@ -141,7 +161,9 @@ export class GameService {
       discountPercent: Number(row.discount_percent) || 0,
       averageRating: Number(row.average_rating),
       reviewCount: Number(row.review_count),
-      thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+      thumbnailUrl: StorageUtil.resolveImageUrl(
+        row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
+      ),
       images,
       isWishlisted: Boolean(row.is_wishlisted),
       isInLibrary: Boolean(row.is_in_library),

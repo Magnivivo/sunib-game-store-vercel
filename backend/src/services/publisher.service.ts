@@ -6,8 +6,12 @@ import type {
 } from '../types/publisher.type.js';
 import { InternalServerError, NotFoundError } from '../utils/error-classes.util.js';
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
+=======
+import { StorageUtil } from '../utils/storage.util.js';
 >>>>>>> upstream/main
 
 export class PublisherService {
@@ -37,11 +41,18 @@ export class PublisherService {
         name: row.name,
         country: row.country,
 <<<<<<< HEAD
+<<<<<<< HEAD
         logoUrl: row.logo_url || '/assets/images/defaults/default-publisher-logo.png',
         bannerUrl: row.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
 =======
         logoUrl: resolveImageUrl(row.logo_url || '/assets/images/defaults/default-publisher-logo.png'),
         bannerUrl: resolveImageUrl(
+=======
+        logoUrl: StorageUtil.resolveImageUrl(
+          row.logo_url || '/assets/images/defaults/default-publisher-logo.png',
+        ),
+        bannerUrl: StorageUtil.resolveImageUrl(
+>>>>>>> upstream/main
           row.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
         ),
 >>>>>>> upstream/main
@@ -74,9 +85,13 @@ export class PublisherService {
         averageRating: Number(row.average_rating),
         reviewCount: Number(row.review_count),
 <<<<<<< HEAD
+<<<<<<< HEAD
         thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
 =======
         thumbnailUrl: resolveImageUrl(
+=======
+        thumbnailUrl: StorageUtil.resolveImageUrl(
+>>>>>>> upstream/main
           row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
         ),
 >>>>>>> upstream/main
@@ -95,13 +110,17 @@ export class PublisherService {
       website: publisher.website,
       contactEmail: publisher.contact_email,
 <<<<<<< HEAD
+<<<<<<< HEAD
       logoUrl: publisher.logo_url || '/assets/images/defaults/default-publisher-logo.png',
       bannerUrl: publisher.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
 =======
       logoUrl: resolveImageUrl(
+=======
+      logoUrl: StorageUtil.resolveImageUrl(
+>>>>>>> upstream/main
         publisher.logo_url || '/assets/images/defaults/default-publisher-logo.png',
       ),
-      bannerUrl: resolveImageUrl(
+      bannerUrl: StorageUtil.resolveImageUrl(
         publisher.banner_url || '/assets/images/defaults/default-publisher-banner.jpg',
       ),
 >>>>>>> upstream/main

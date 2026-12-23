@@ -9,8 +9,12 @@ import type {
 } from '../types/order.type.js';
 import { ConflictError, NotFoundError } from '../utils/error-classes.util.js';
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
+=======
+import { StorageUtil } from '../utils/storage.util.js';
 >>>>>>> upstream/main
 
 export class OrderService {
@@ -49,9 +53,13 @@ export class OrderService {
       publisherName: game.publisher_name,
       publisherCountry: game.publisher_country,
 <<<<<<< HEAD
+<<<<<<< HEAD
       thumbnailUrl: game.thumbnail_url,
 =======
       thumbnailUrl: resolveImageUrl(game.thumbnail_url),
+>>>>>>> upstream/main
+=======
+      thumbnailUrl: StorageUtil.resolveImageUrl(game.thumbnail_url),
 >>>>>>> upstream/main
       licensePrice: pricing.licensePrice,
       discountPercent: pricing.discountPercent,
@@ -98,9 +106,13 @@ export class OrderService {
       gameTitle: row.game_title,
       publisherName: row.publisher_name,
 <<<<<<< HEAD
+<<<<<<< HEAD
       thumbnailUrl: row.thumbnail_url,
 =======
       thumbnailUrl: resolveImageUrl(row.thumbnail_url),
+>>>>>>> upstream/main
+=======
+      thumbnailUrl: StorageUtil.resolveImageUrl(row.thumbnail_url),
 >>>>>>> upstream/main
       amountPaid: Number(row.amount_paid),
       paymentMethod: row.payment_method,
@@ -150,9 +162,13 @@ export class OrderService {
       gameTitle: row.game_title,
       gameCategory: row.game_category,
 <<<<<<< HEAD
+<<<<<<< HEAD
       thumbnailUrl: row.thumbnail_url,
 =======
       thumbnailUrl: resolveImageUrl(row.thumbnail_url),
+>>>>>>> upstream/main
+=======
+      thumbnailUrl: StorageUtil.resolveImageUrl(row.thumbnail_url),
 >>>>>>> upstream/main
       publisherId: row.publisher_id,
       publisherName: row.publisher_name,

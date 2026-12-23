@@ -6,8 +6,12 @@ import type {
 } from '../types/image.type.js';
 import { NotFoundError } from '../utils/error-classes.util.js';
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
+=======
+import { StorageUtil } from '../utils/storage.util.js';
 >>>>>>> upstream/main
 
 export class ImageService {
@@ -29,9 +33,13 @@ export class ImageService {
         bucket = {
           gameId: row.game_id,
 <<<<<<< HEAD
+<<<<<<< HEAD
           thumbnailUrl: row.image_path || ImageService.DEFAULT_GAME_COVER,
 =======
           thumbnailUrl: resolveImageUrl(row.image_path || ImageService.DEFAULT_GAME_COVER),
+>>>>>>> upstream/main
+=======
+          thumbnailUrl: StorageUtil.resolveImageUrl(row.image_path || ImageService.DEFAULT_GAME_COVER),
 >>>>>>> upstream/main
           images: [],
         };
@@ -41,13 +49,27 @@ export class ImageService {
       bucket.images.push({
         imageId: row.image_id,
 <<<<<<< HEAD
+<<<<<<< HEAD
         imagePath: row.image_path,
 =======
         imagePath: resolveImageUrl(row.image_path),
 >>>>>>> upstream/main
+=======
+        imagePath: StorageUtil.resolveImageUrl(row.image_path),
+>>>>>>> upstream/main
         displayOrder: Number(row.display_order),
         isThumbnail: Boolean(row.is_thumbnail),
       });
+    }
+
+    for (const bucket of grouped.values()) {
+      const realImages = bucket.images.filter(
+        (img) => !StorageUtil.isDefaultAssetPath(img.imagePath),
+      );
+      if (realImages.length > 0) {
+        bucket.images = realImages;
+        bucket.thumbnailUrl = realImages[0]?.imagePath ?? bucket.thumbnailUrl;
+      }
     }
 
     return Array.from(grouped.values());
@@ -60,16 +82,24 @@ export class ImageService {
     }
 
     const rows = await this.imageRepository.findGameImagesByGameId(gameId);
-    const images = rows.map((row) => ({
+    const rawImages = rows.map((row) => ({
       imageId: row.image_id,
+<<<<<<< HEAD
 <<<<<<< HEAD
       imagePath: row.image_path,
 =======
       imagePath: resolveImageUrl(row.image_path),
 >>>>>>> upstream/main
+=======
+      imagePath: StorageUtil.resolveImageUrl(row.image_path),
+>>>>>>> upstream/main
       displayOrder: Number(row.display_order),
       isThumbnail: Boolean(row.is_thumbnail),
     }));
+    const nonDefaultImages = rawImages.filter(
+      (img) => !StorageUtil.isDefaultAssetPath(img.imagePath),
+    );
+    const images = nonDefaultImages.length > 0 ? nonDefaultImages : rawImages;
 
     return {
       gameId,
@@ -87,11 +117,16 @@ export class ImageService {
     return {
       publisherId: row.publisher_id,
 <<<<<<< HEAD
+<<<<<<< HEAD
       logoUrl: row.logo_url,
       bannerUrl: row.banner_url,
 =======
       logoUrl: resolveImageUrl(row.logo_url),
       bannerUrl: resolveImageUrl(row.banner_url),
+>>>>>>> upstream/main
+=======
+      logoUrl: StorageUtil.resolveImageUrl(row.logo_url),
+      bannerUrl: StorageUtil.resolveImageUrl(row.banner_url),
 >>>>>>> upstream/main
     };
   }
@@ -103,9 +138,13 @@ export class ImageService {
       gameId: row.game_id,
       promoTitle: row.promo_title,
 <<<<<<< HEAD
+<<<<<<< HEAD
       promoImageUrl: row.promo_image_url,
 =======
       promoImageUrl: resolveImageUrl(row.promo_image_url),
+>>>>>>> upstream/main
+=======
+      promoImageUrl: StorageUtil.resolveImageUrl(row.promo_image_url),
 >>>>>>> upstream/main
       discountPercent: Number(row.discount_percent) || 0,
       displayOrder: Number(row.display_order),

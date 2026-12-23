@@ -6,8 +6,12 @@ import type {
 } from '../types/user-detail.type.js';
 import { ConflictError, NotFoundError } from '../utils/error-classes.util.js';
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
+=======
+import { StorageUtil } from '../utils/storage.util.js';
 >>>>>>> upstream/main
 
 export class UserDetailService {
@@ -75,9 +79,13 @@ export class UserDetailService {
       dateOfBirth: profile.date_of_birth,
       computedAge: Number(profile.computed_age),
 <<<<<<< HEAD
+<<<<<<< HEAD
       avatarUrl: profile.avatar_url || '/assets/images/defaults/default-avatar.png',
 =======
       avatarUrl: resolveImageUrl(
+=======
+      avatarUrl: StorageUtil.resolveImageUrl(
+>>>>>>> upstream/main
         profile.avatar_url || '/assets/images/defaults/default-avatar.png',
       ),
 >>>>>>> upstream/main

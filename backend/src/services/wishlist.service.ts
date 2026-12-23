@@ -6,8 +6,12 @@ import type {
 } from '../types/wishlist.type.js';
 import { ConflictError, NotFoundError } from '../utils/error-classes.util.js';
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
+=======
+import { StorageUtil } from '../utils/storage.util.js';
 >>>>>>> upstream/main
 
 export class WishlistService {
@@ -28,9 +32,13 @@ export class WishlistService {
       price: Number(row.price),
       discountPercent: Number(row.discount_percent) || 0,
 <<<<<<< HEAD
+<<<<<<< HEAD
       thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
 =======
       thumbnailUrl: resolveImageUrl(
+=======
+      thumbnailUrl: StorageUtil.resolveImageUrl(
+>>>>>>> upstream/main
         row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       ),
 >>>>>>> upstream/main

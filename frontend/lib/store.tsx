@@ -1007,10 +1007,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         comment: trimmed,
         createdAt: today,
       };
-      setState((prev) => ({
-        ...prev,
-        reviews: [review, ...prev.reviews],
-      }));
+      setState((prev) => {
+        const nextReviews = [review, ...prev.reviews];
+        const gameReviews = nextReviews.filter((r) => r.gameId === gameId);
+        const avg =
+          gameReviews.length > 0
+            ? Math.round(
+                (gameReviews.reduce((sum, r) => sum + r.rating, 0) /
+                  gameReviews.length) *
+                  10
+              ) / 10
+            : 0;
+        return {
+          ...prev,
+          reviews: nextReviews,
+          games: prev.games.map((g) =>
+            g.gameId === gameId
+              ? { ...g, averageRating: avg, reviewCount: gameReviews.length }
+              : g
+          ),
+        };
+      });
       return { ok: true, data: review };
     };
 
@@ -1100,12 +1117,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       const updated: Review = { ...existing, rating, comment: trimmed };
-      setState((prev) => ({
-        ...prev,
-        reviews: prev.reviews.map((r) =>
+      setState((prev) => {
+        const nextReviews = prev.reviews.map((r) =>
           r.reviewId === reviewId ? updated : r
-        ),
-      }));
+        );
+        const gameReviews = nextReviews.filter((r) => r.gameId === gameId);
+        const avg =
+          gameReviews.length > 0
+            ? Math.round(
+                (gameReviews.reduce((sum, r) => sum + r.rating, 0) /
+                  gameReviews.length) *
+                  10
+              ) / 10
+            : 0;
+        return {
+          ...prev,
+          reviews: nextReviews,
+          games: prev.games.map((g) =>
+            g.gameId === gameId
+              ? { ...g, averageRating: avg, reviewCount: gameReviews.length }
+              : g
+          ),
+        };
+      });
       return { ok: true, data: updated };
     };
 

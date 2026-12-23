@@ -5,8 +5,12 @@ import type {
 } from '../types/library.type.js';
 import { NotFoundError } from '../utils/error-classes.util.js';
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
 import { resolveImageUrl } from '../utils/storage.util.js';
+>>>>>>> upstream/main
+=======
+import { StorageUtil } from '../utils/storage.util.js';
 >>>>>>> upstream/main
 
 export class LibraryService {
@@ -37,9 +41,13 @@ export class LibraryService {
       publisherCountry: row.publisher_country,
       category: row.category,
 <<<<<<< HEAD
+<<<<<<< HEAD
       thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
 =======
       thumbnailUrl: resolveImageUrl(
+=======
+      thumbnailUrl: StorageUtil.resolveImageUrl(
+>>>>>>> upstream/main
         row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       ),
 >>>>>>> upstream/main
@@ -77,9 +85,13 @@ export class LibraryService {
       publisherName: row.publisher_name,
       category: row.category,
 <<<<<<< HEAD
+<<<<<<< HEAD
       thumbnailUrl: row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
 =======
       thumbnailUrl: resolveImageUrl(
+=======
+      thumbnailUrl: StorageUtil.resolveImageUrl(
+>>>>>>> upstream/main
         row.thumbnail_url || '/assets/images/defaults/default-game-cover.jpg',
       ),
 >>>>>>> upstream/main
